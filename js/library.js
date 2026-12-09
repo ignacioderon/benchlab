@@ -10,7 +10,8 @@ const TASK_FIELDS = {
 };
 
 const Library = (() => {
-  let items = [], chipType = '';
+  let items = [], chipType = '', selectMode = false;
+  const picked = new Set();
 
   async function refresh() { items = await DB.all('exercises'); renderGrid(); }
 
@@ -61,7 +62,44 @@ const Library = (() => {
     const r = filtered();
     $('#libGrid').innerHTML = r.length ? r.map(card).join('') :
       `<div class="empty" style="grid-column:1/-1"><div class="big">📚</div><p>${items.length ? 'Ningún ejercicio coincide con la búsqueda.' : 'Tu biblioteca está vacía. Crea tu primer ejercicio.'}</p></div>`;
-    $$('[data-ex]', $('#libGrid')).forEach(c => c.onclick = () => showDetail(items.find(e => e.id === c.dataset.ex)));
+    $('#libGrid').classList.toggle('selecting', selectMode);
+    $$('[data-ex]', $('#libGrid')).forEach(c => {
+      if (selectMode) c.insertAdjacentHTML('afterbegin', '<span class="pick-mark"></span>');
+      c.classList.toggle('picked', picked.has(c.dataset.ex));
+      c.onclick = () => {
+        if (!selectMode) return showDetail(items.find(e => e.id === c.dataset.ex));
+        const id = c.dataset.ex;
+        picked.has(id) ? picked.delete(id) : picked.add(id);
+        c.classList.toggle('picked', picked.has(id));
+        updateSelBar();
+      };
+    });
+    updateSelBar();
+  }
+
+  /* ---------- Selección múltiple ---------- */
+  function setSelectMode(on) {
+    selectMode = on; picked.clear();
+    $('#libSelBar').classList.toggle('hidden', !on);
+    $('#libSelect').classList.toggle('hidden', on);
+    renderGrid();
+  }
+  function updateSelBar() {
+    if (!selectMode) return;
+    [...picked].forEach(id => { if (!items.some(e => e.id === id)) picked.delete(id); });
+    const n = picked.size;
+    $('#libSelCount').textContent = n === 1 ? '1 seleccionado' : `${n} seleccionados`;
+    $('#libSelDelete').disabled = !n;
+    $('#libSelDelete').textContent = n ? `🗑 Borrar (${n})` : '🗑 Borrar';
+  }
+  async function deletePicked() {
+    const n = picked.size;
+    if (!n) return;
+    if (!(await confirmDialog(`¿Borrar ${n === 1 ? 'este ejercicio' : `estos ${n} ejercicios`} de la biblioteca? No se puede deshacer.`))) return;
+    for (const id of [...picked]) await DB.del('exercises', id);
+    await refresh();
+    setSelectMode(false);
+    toast(n === 1 ? 'Ejercicio borrado' : `${n} ejercicios borrados`);
   }
 
   function showDetail(e) {
@@ -229,6 +267,11 @@ const Library = (() => {
     ['libSearch'].forEach(id => $('#' + id).oninput = renderGrid);
     ['libFilterType', 'libFilterPhase', 'libFilterCat', 'libSort', 'libOnlyFav'].forEach(id => $('#' + id).onchange = () => { if (id === 'libFilterType') chipType = ''; renderGrid(); });
     $('#libNew').onclick = () => editExercise({});
+    $('#libSelect').onclick = () => setSelectMode(true);
+    $('#libSelCancel').onclick = () => setSelectMode(false);
+    $('#libSelAll').onclick = () => { filtered().forEach(e => picked.add(e.id)); renderGrid(); };
+    $('#libSelNone').onclick = () => { picked.clear(); renderGrid(); };
+    $('#libSelDelete').onclick = deletePicked;
     return (allowSeed ? seedIfEmpty() : Promise.resolve()).then(refresh);
   }
 

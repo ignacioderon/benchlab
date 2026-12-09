@@ -152,7 +152,7 @@ textarea.input { resize: vertical; min-height: 64px; }
 
 /* ---------- Library ---------- */
 #view-library { overflow: auto; padding: 16px; }
-.lib-head { display: grid; grid-template-columns: 2fr repeat(4, minmax(130px, 1fr)) auto auto; gap: 8px; align-items: center; }
+.lib-head { display: grid; grid-template-columns: 2fr repeat(4, minmax(120px, 1fr)) auto auto auto; gap: 8px; align-items: center; }
 .chips { display: flex; gap: 6px; flex-wrap: wrap; margin: 12px 0; }
 .chip { border: 1px solid var(--border); background: #fff; border-radius: 20px; padding: 5px 12px; cursor: pointer; font-size: .85rem; }
 .chip.active { background: var(--accent); color: #fff; border-color: var(--accent); }
@@ -246,6 +246,21 @@ textarea.input { resize: vertical; min-height: 64px; }
 .seg button { border: 0; background: transparent; padding: 8px; border-radius: 7px; font-weight: 600; cursor: pointer; color: var(--muted); }
 .seg button.on { background: #fff; color: var(--text); box-shadow: 0 1px 2px rgba(0,0,0,.12); }
 @media (max-width: 520px) { .acc-label { display: none; } }
+
+/* ---------- Biblioteca: selección múltiple ---------- */
+.sel-bar { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-top: 12px; padding: 10px 12px; background: var(--accent-soft);
+  border: 1px solid var(--line); border-radius: 10px; position: sticky; top: -16px; z-index: 5; }
+.sel-bar .spacer { flex: 1; }
+.btn.danger-fill { background: var(--danger); border-color: var(--danger); color: #fff; }
+.btn.danger-fill:disabled { opacity: .45; cursor: default; }
+.grid.selecting .ex-card { position: relative; outline: 2px solid transparent; transition: outline-color .1s; }
+.grid.selecting .ex-card:hover { transform: none; }
+.grid.selecting .ex-card.picked { outline-color: var(--accent); }
+.pick-mark { position: absolute; top: 8px; left: 8px; z-index: 2; width: 26px; height: 26px; border-radius: 50%; background: rgba(255,255,255,.92);
+  border: 2px solid #9aa3ae; box-shadow: 0 1px 3px rgba(0,0,0,.25); display: flex; align-items: center; justify-content: center; font-weight: 800; color: #fff; }
+.ex-card.picked .pick-mark { background: var(--accent); border-color: var(--accent); }
+.ex-card.picked .pick-mark::after { content: '✓'; }
+@media (max-width: 520px) { .sel-bar .spacer { display: none; } }
 
 /* ---------- Responsive ---------- */
 @media (max-width: 1000px) {

@@ -111,7 +111,16 @@
           <option value="fav">Favoritos primero</option>
         </select>
         <label class="chk"><input type="checkbox" id="libOnlyFav"> ★ Solo favoritos</label>
+        <button class="btn" id="libSelect">☑ Seleccionar</button>
         <button class="btn primary" id="libNew">+ Nuevo ejercicio</button>
+      </div>
+      <div id="libSelBar" class="sel-bar hidden">
+        <b id="libSelCount">0 seleccionados</b>
+        <button class="btn small" id="libSelAll">Seleccionar todos</button>
+        <button class="btn small" id="libSelNone">Quitar selección</button>
+        <span class="spacer"></span>
+        <button class="btn small danger-fill" id="libSelDelete" disabled>🗑 Borrar</button>
+        <button class="btn small" id="libSelCancel">Cancelar</button>
       </div>
       <div id="libChips" class="chips"></div>
       <div id="libGrid" class="grid"></div>
