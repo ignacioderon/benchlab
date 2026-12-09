@@ -31,16 +31,18 @@ function toast(msg) {
 }
 
 const Modal = {
-  open(html, onMount) {
+  locked: false,
+  open(html, onMount, { locked = false } = {}) {
+    Modal.locked = locked;
     $('#modalBox').innerHTML = html;
     $('#modal').classList.remove('hidden');
     $$('[data-close]', $('#modalBox')).forEach(b => b.onclick = () => Modal.close());
     onMount && onMount($('#modalBox'));
   },
-  close() { $('#modal').classList.add('hidden'); $('#modalBox').innerHTML = ''; },
+  close() { Modal.locked = false; $('#modal').classList.add('hidden'); $('#modalBox').innerHTML = ''; },
 };
-document.addEventListener('keydown', e => { if (e.key === 'Escape' && !$('#modal').classList.contains('hidden')) Modal.close(); });
-$('#modal').addEventListener('pointerdown', e => { if (e.target.id === 'modal') Modal.close(); });
+document.addEventListener('keydown', e => { if (e.key === 'Escape' && !Modal.locked && !$('#modal').classList.contains('hidden')) Modal.close(); });
+$('#modal').addEventListener('pointerdown', e => { if (e.target.id === 'modal' && !Modal.locked) Modal.close(); });
 
 function confirmDialog(text) {
   return new Promise(res => {

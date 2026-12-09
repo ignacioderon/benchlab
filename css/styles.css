@@ -228,6 +228,25 @@ textarea.input { resize: vertical; min-height: 64px; }
   .home-hero h1 { font-size: 1.7rem; }
 }
 
+/* ---------- Cuenta ---------- */
+.acc-btn { display: inline-flex; align-items: center; gap: 6px; }
+.acc-avatar { width: 24px; height: 24px; border-radius: 50%; background: #fff; color: var(--accent); font-weight: 800; display: inline-flex; align-items: center; justify-content: center; font-size: .85rem; }
+.acc-avatar.big { width: 48px; height: 48px; font-size: 1.4rem; background: var(--accent); color: #fff; flex-shrink: 0; }
+.acc-dot { font-size: .7rem; }
+.acc-card { display: flex; gap: 12px; align-items: center; background: var(--accent-soft); border-radius: 10px; padding: 12px; }
+.top-actions { display: flex; gap: 6px; }
+.home-account { margin: 12px auto 0 !important; font-size: .9rem !important; max-width: 560px; }
+.linkbtn { background: none; border: 0; padding: 0; color: var(--accent); font-weight: 700; cursor: pointer; text-decoration: underline; }
+.auth-form { max-width: 420px; margin: 0 auto; width: 100%; }
+.auth-form .btn { width: 100%; }
+.auth-msg { margin: 0; min-height: 1.2em; color: var(--danger); font-size: .9rem; }
+.auth-msg.ok { color: #1a7f37; }
+.small-print { font-size: .78rem; margin: 0; }
+.seg { display: grid; grid-template-columns: 1fr 1fr; background: #eef0f3; border-radius: 9px; padding: 3px; }
+.seg button { border: 0; background: transparent; padding: 8px; border-radius: 7px; font-weight: 600; cursor: pointer; color: var(--muted); }
+.seg button.on { background: #fff; color: var(--text); box-shadow: 0 1px 2px rgba(0,0,0,.12); }
+@media (max-width: 520px) { .acc-label { display: none; } }
+
 /* ---------- Responsive ---------- */
 @media (max-width: 1000px) {
   .lib-head { grid-template-columns: 1fr 1fr; }

@@ -164,8 +164,8 @@ const Library = (() => {
   }
 
   async function seedIfEmpty() {
-    if (localStorage.getItem('pfc-seeded')) return;
-    localStorage.setItem('pfc-seeded', '1');
+    const key = DB.isGuest() ? 'pfc-seeded' : 'pfc-seeded:' + DB.name();
+    try { if (localStorage.getItem(key)) return; localStorage.setItem(key, '1'); } catch (_) { return; }
     if ((await DB.all('exercises')).length) return;
     const lane = (x) => ({ id: uid(), type: 'line', style: 'lane', x, y: 45, x2: x, y2: 560, color: '#d32f3a' });
     const seeds = [
@@ -218,18 +218,18 @@ const Library = (() => {
           { id: uid(), type: 'line', style: 'run', x: 230, y: 686, x2: 370, y2: 700, color: '#1e5bd8' });
         delete s.formation;
       }
-      s.id = uid();
+      s.id = 'ejemplo-' + seeds.indexOf(s);   // id fijo: los ejemplos no se duplican al sincronizar
       try { s.image = await Board.renderPNG(s.board, 1.5); } catch (_) { /* miniatura en SVG */ }
       await DB.put('exercises', s);
     }
   }
 
-  function init() {
+  function init({ allowSeed = true } = {}) {
     fillFilters();
     ['libSearch'].forEach(id => $('#' + id).oninput = renderGrid);
     ['libFilterType', 'libFilterPhase', 'libFilterCat', 'libSort', 'libOnlyFav'].forEach(id => $('#' + id).onchange = () => { if (id === 'libFilterType') chipType = ''; renderGrid(); });
     $('#libNew').onclick = () => editExercise({});
-    return seedIfEmpty().then(refresh);
+    return (allowSeed ? seedIfEmpty() : Promise.resolve()).then(refresh);
   }
 
   return { init, refresh, editExercise, pick };

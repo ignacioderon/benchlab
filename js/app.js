@@ -47,9 +47,18 @@ const App = (() => {
     const h = new Date().getHours();
     $('#homeGreeting').textContent = (h < 13 ? 'Buenos días' : h < 21 ? 'Buenas tardes' : 'Buenas noches') + '. ¿Qué quieres preparar hoy?';
     const recent = ss.sort((a, b) => b.updatedAt - a.updatedAt).slice(0, 4);
+    AccountUI.renderBadge();
     $('#homeRecent').innerHTML = recent.length ? `<h2>Continuar con</h2><div class="list">${recent.map(s =>
       `<button class="list-item" data-recent="${s.id}"><b>${esc(s.title || 'Sesión sin título')}</b><small>${esc(fmtDate(s.date))} · ${s.tasks?.length || 0} tareas</small></button>`).join('')}</div>` : '';
     $$('[data-recent]').forEach(b => b.onclick = async () => { await Sessions.open(b.dataset.recent); show('sessions'); });
+  }
+
+  /* Tras recibir cambios de la nube. */
+  async function refreshAll() {
+    await Sessions.refreshList();
+    Library.refresh();
+    if ($('#view-home').classList.contains('active')) renderHome();
+    Sessions.reloadCurrentIfIdle();
   }
 
   async function init() {
@@ -57,15 +66,21 @@ const App = (() => {
     $$('[data-go]').forEach(c => c.onclick = () => show(c.dataset.go));
     $('#brandHome').onclick = () => show('home');
     $('#btnBackup').onclick = backupDialog;
+    await Cloud.init();
+    AccountUI.init();
+    // Con cuenta: traer primero lo último de la nube (máx. 8 s; si no hay conexión se sigue con lo local).
+    let pulled = -1;
+    if (Cloud.user() && navigator.onLine) pulled = await Promise.race([Cloud.pull(), new Promise(r => setTimeout(() => r(-1), 8000))]);
     Board.init();
-    await Library.init();
+    await Library.init({ allowSeed: !Cloud.user() || pulled >= 0 });
     await Sessions.init();
     show('home');
+    await Cloud.afterStartup();
     if ('serviceWorker' in navigator && location.protocol.startsWith('http')) navigator.serviceWorker.register('sw.js').catch(() => {});
     if (navigator.storage?.persist) navigator.storage.persist().catch(() => {});
   }
 
-  return { init, show };
+  return { init, show, refreshAll };
 })();
 
 App.init();

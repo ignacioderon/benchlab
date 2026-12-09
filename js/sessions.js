@@ -257,5 +257,15 @@ const Sessions = (() => {
     if (last) await open(last.id); else renderEditor();
   }
 
-  return { init, open, addExerciseToSession, refreshList, renderEditor };
+  /* Si llegan cambios de la nube para la sesión abierta y no se está escribiendo, se recarga. */
+  async function reloadCurrentIfIdle() {
+    if (!current) return;
+    const fresh = await DB.get('sessions', current.id);
+    if (!fresh) { current = null; renderEditor(); return; }
+    if (fresh.updatedAt === current.updatedAt) return;
+    if ($('#sessionEditor').contains(document.activeElement) && document.activeElement.matches('input, textarea, select')) return;
+    current = fresh; renderEditor();
+  }
+
+  return { init, open, reloadCurrentIfIdle, addExerciseToSession, refreshList, renderEditor };
 })();
