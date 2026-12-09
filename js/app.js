@@ -1,5 +1,5 @@
 /* Navegación entre ventanas, copia de seguridad y arranque. */
-const APP_VERSION = '16';
+const APP_VERSION = '17';
 const App = (() => {
   function show(view) {
     $$('.tab').forEach(t => t.classList.toggle('active', t.dataset.view === view));

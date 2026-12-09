@@ -286,6 +286,22 @@ textarea.input { resize: vertical; min-height: 64px; }
 .modal.popover .auth-form { max-width: none; }
 @keyframes popIn { from { opacity: 0; transform: scale(.96); } to { opacity: 1; transform: none; } }
 
+/* ---------- Mis datos / borrar cuenta ---------- */
+.pd-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.ellipsis { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.acc-danger { border-top: 1px solid var(--border); margin-top: 6px; padding-top: 8px; text-align: center; }
+.linkbtn.muted-link { color: var(--muted); font-weight: 500; font-size: .8rem; }
+.linkbtn.muted-link:hover { color: var(--danger); }
+.danger-box { background: #fdecec; border: 1px solid #f3b9b9; color: #7a1c1c; border-radius: 8px; padding: 10px 12px; font-size: .9rem; }
+@media (max-width: 400px) { .pd-grid { grid-template-columns: 1fr; } }
+
+/* ---------- Nombre de usuario ---------- */
+.btn-pair { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.btn-pair .btn { white-space: normal; line-height: 1.15; padding-left: 4px; padding-right: 4px; font-size: .82rem; }
+.uname-msg { display: block; margin-top: 4px; color: var(--muted); font-size: .76rem; }
+.uname-msg.ok { color: #1e7b3a; font-weight: 600; }
+.uname-msg.bad { color: var(--danger); font-weight: 600; }
+
 /* ---------- Responsive ---------- */
 @media (max-width: 1000px) {
   .lib-head { grid-template-columns: 1fr 1fr; }

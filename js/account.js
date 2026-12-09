@@ -9,6 +9,9 @@ const AccountUI = (() => {
     [/invalid email|unable to validate email/i, 'El correo no es válido.'],
     [/failed to fetch|network/i, 'No hay conexión con el servidor. Revisa tu conexión a internet.'],
     [/same password/i, 'La nueva contraseña debe ser distinta de la anterior.'],
+    [/USERNAME_TAKEN|usernames_lower_idx|database error saving new user/i, 'Ese nombre de usuario ya existe. Elige otro.'],
+    [/USERNAME_INVALID|usernames_username_check/i, 'Nombre de usuario no válido: 3 a 20 letras, números, punto, guion o guion bajo.'],
+    [/username_available|set_username|could not find the (function|table)|schema cache/i, 'Los nombres de usuario aún no están activados en el servidor.'],
   ];
   const niceError = e => { const m = e?.message || String(e); return (ERRORS.find(([re]) => re.test(m)) || [0, m])[1]; };
 
@@ -46,6 +49,27 @@ const AccountUI = (() => {
     }
   }
 
+  /* Comprueba el nombre de usuario mientras se escribe. onState(true) solo si está libre. */
+  function watchUsername(input, out, onState, current = '') {
+    let timer, seq = 0;
+    const set = (t, cls) => { out.textContent = t; out.className = 'uname-msg ' + (cls || ''); };
+    input.addEventListener('input', () => {
+      clearTimeout(timer); const v = input.value.trim(), my = ++seq;
+      onState(false);
+      if (!v) { set('3 a 20 caracteres: letras, números, punto, guion o guion bajo.'); return; }
+      if (!Cloud.USERNAME_RE.test(v)) { set('Solo letras sin tildes, números, punto, guion o guion bajo; de 3 a 20 caracteres y sin espacios.', 'bad'); return; }
+      if (current && v === current) { set('Es tu nombre de usuario actual.'); return; }
+      set('Comprobando…');
+      timer = setTimeout(async () => {
+        try {
+          const ok = await Cloud.usernameAvailable(v);
+          if (my !== seq) return;
+          set(ok ? '✓ Disponible' : '✗ Ya existe un usuario con ese nombre.', ok ? 'ok' : 'bad'); onState(ok);
+        } catch (e) { if (my === seq) set(niceError(e), 'bad'); }
+      }, 350);
+    });
+  }
+
   function dialog() {
     if (!Cloud.available()) { toast('Las cuentas no están disponibles ahora mismo.'); return; }
     return Cloud.user() ? accountDialog() : loginDialog('in');
@@ -56,6 +80,8 @@ const AccountUI = (() => {
     Modal.open(`<div class="modal-head"><h3>${isIn ? 'Iniciar sesión' : 'Crear cuenta'}</h3><button class="btn small" data-close>✕</button></div>
       <form class="modal-body auth-form" id="authForm" autocomplete="on">
         <div class="seg"><button type="button" class="${isIn ? 'on' : ''}" data-mode="in">Entrar</button><button type="button" class="${!isIn ? 'on' : ''}" data-mode="up">Crear cuenta</button></div>
+        ${isIn ? '' : `<div class="field"><label>Nombre de usuario</label><input class="input" id="aUser" autocomplete="username" autocapitalize="off" spellcheck="false" maxlength="20" required>
+          <small class="uname-msg" id="aUserMsg">3 a 20 caracteres: letras, números, punto, guion o guion bajo.</small></div>`}
         <div class="field"><label>Correo electrónico</label><input class="input" type="email" id="aEmail" autocomplete="email" required></div>
         <div class="field"><label>Contraseña</label><input class="input" type="password" id="aPass" autocomplete="${isIn ? 'current-password' : 'new-password'}" minlength="6" required>
           ${isIn ? '<button type="button" class="linkbtn" id="aForgot" style="margin-top:6px">¿Has olvidado la contraseña?</button>' : '<small class="muted">Mínimo 6 caracteres.</small>'}</div>
@@ -67,7 +93,9 @@ const AccountUI = (() => {
       </form>`, box => {
       $$('[data-mode]', box).forEach(b => b.onclick = () => loginDialog(b.dataset.mode));
       const msg = (t, ok) => { const m = $('#aMsg', box); m.textContent = t; m.className = 'auth-msg' + (ok ? ' ok' : ''); };
-      $('#aEmail', box).focus();
+      let unameOk = false;
+      if (!isIn) watchUsername($('#aUser', box), $('#aUserMsg', box), ok => { unameOk = ok; });
+      (isIn ? $('#aEmail', box) : $('#aUser', box)).focus();
       $('#aForgot', box)?.addEventListener('click', async () => {
         const email = $('#aEmail', box).value.trim();
         if (!email) { msg('Escribe tu correo y vuelve a pulsar «¿Has olvidado la contraseña?».'); return; }
@@ -76,10 +104,12 @@ const AccountUI = (() => {
       $('#authForm', box).onsubmit = async ev => {
         ev.preventDefault();
         const email = $('#aEmail', box).value.trim(), pass = $('#aPass', box).value;
+        const uname = isIn ? '' : $('#aUser', box).value.trim();
+        if (!isIn && !unameOk) { msg('Elige un nombre de usuario disponible.'); $('#aUser', box).focus(); return; }
         const btn = $('#aSubmit', box); btn.disabled = true; btn.textContent = 'Un momento…'; msg('');
         try {
           if (isIn) { await Cloud.signIn(email, pass); return; }
-          const r = await Cloud.signUp(email, pass);
+          const r = await Cloud.signUp(email, pass, uname);
           if (r === 'confirm') {
             $('#authForm', box).innerHTML = `<div style="text-align:center;padding:10px 0"><div style="font-size:2.6rem">📧</div>
               <h3 style="margin:8px 0">Revisa tu correo</h3><p>Te hemos enviado un enlace a <b>${esc(email)}</b>.<br>Ábrelo en este dispositivo para activar tu cuenta.</p>
@@ -99,21 +129,52 @@ const AccountUI = (() => {
       <div class="modal-body">
         <div class="acc-card"><span class="acc-avatar big">${esc(initial())}</span><div style="min-width:0">
           <b class="ellipsis">${esc(Cloud.displayName())}</b>
+          ${u.username && Cloud.displayName() !== u.username ? `<div class="muted ellipsis">@${esc(u.username)}</div>` : ''}
           ${Cloud.displayName() !== u.email ? `<div class="muted ellipsis">${esc(u.email)}</div>` : ''}
           ${sub ? `<div class="muted ellipsis">${esc(sub)}</div>` : ''}
           <div class="muted">${icon} ${esc(txt)}</div>
           ${Cloud.status().status === 'error' ? `<small class="muted">${esc(Cloud.status().msg)}</small>` : ''}</div></div>
         <button class="btn" id="accData">👤 Mis datos</button>
         <button class="btn" id="accSync">🔄 Sincronizar ahora</button>
-        <button class="btn" id="accPass">🔑 Cambiar contraseña</button>
+        <div class="btn-pair">
+          <button class="btn" id="accUser">${u.username ? 'Cambiar usuario' : 'Elegir usuario'}</button>
+          <button class="btn" id="accPass">Cambiar contraseña</button>
+        </div>
         <button class="btn" id="accOut">Cerrar sesión</button>
         <div class="acc-danger"><button class="linkbtn muted-link" id="accDel">Borrar cuenta…</button></div>
       </div>`, box => {
       $('#accData', box).onclick = profileDialog;
       $('#accSync', box).onclick = async () => { const b = $('#accSync', box); b.disabled = true; b.textContent = 'Sincronizando…'; await Cloud.syncNow(); accountDialog(); };
       $('#accPass', box).onclick = () => newPasswordDialog();
+      $('#accUser', box).onclick = usernameDialog;
+      if (u.username === undefined) Cloud.loadUsername().then(() => { if ($('#accUser')) accountDialog(); }).catch(() => { /* */ });
       $('#accOut', box).onclick = async () => { Modal.close(); await Cloud.signOut(); };
       $('#accDel', box).onclick = deleteAccountDialog;
+    }, { anchor: $('#btnAccount') });
+  }
+
+  /* ---------- Nombre de usuario ---------- */
+  function usernameDialog() {
+    const cur = Cloud.user().username || '';
+    Modal.open(`<div class="modal-head"><button class="btn small" id="unBack" title="Volver">←</button><h3 style="flex:1;margin-left:8px">${cur ? 'Cambiar nombre de usuario' : 'Elegir nombre de usuario'}</h3><button class="btn small" data-close>✕</button></div>
+      <form class="modal-body" id="unForm">
+        ${cur ? `<p class="muted" style="margin:0">Ahora: <b>@${esc(cur)}</b></p>` : ''}
+        <div class="field"><label>Nuevo nombre de usuario</label><input class="input" id="unInput" value="${esc(cur)}" autocomplete="username" autocapitalize="off" spellcheck="false" maxlength="20">
+          <small class="uname-msg" id="unMsg">3 a 20 caracteres: letras, números, punto, guion o guion bajo.</small></div>
+        <p class="auth-msg" id="unErr"></p>
+        <button class="btn primary" type="submit" id="unSave" disabled>Guardar</button>
+      </form>`, box => {
+      const inp = $('#unInput', box), btn = $('#unSave', box);
+      $('#unBack', box).onclick = accountDialog;
+      watchUsername(inp, $('#unMsg', box), ok => { btn.disabled = !ok; }, cur);
+      inp.focus(); inp.select();
+      $('#unForm', box).onsubmit = async ev => {
+        ev.preventDefault();
+        if (btn.disabled) return;
+        btn.disabled = true; btn.textContent = 'Guardando…';
+        try { await Cloud.setUsername(inp.value.trim()); renderBadge(); toast('Nombre de usuario guardado'); accountDialog(); }
+        catch (e) { $('#unErr', box).textContent = niceError(e); btn.disabled = false; btn.textContent = 'Guardar'; }
+      };
     }, { anchor: $('#btnAccount') });
   }
 

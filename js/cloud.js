@@ -31,7 +31,7 @@ const Cloud = (() => {
     try { session = (await sb.auth.getSession()).data.session; } catch (_) { /* sin conexión */ }
     const saved = ls.get(ACCOUNT_KEY, null);
     if (session?.user && fromLink && !saved) deferredLogin = session.user;   // llega desde el enlace del correo
-    else if (session?.user) user = { id: session.user.id, email: session.user.email, profile: session.user.user_metadata?.profile || saved?.profile || {} };
+    else if (session?.user) user = { id: session.user.id, email: session.user.email, profile: session.user.user_metadata?.profile || saved?.profile || {}, username: saved?.id === session.user.id ? saved.username : undefined };
     else if (saved && !navigator.onLine) user = saved;   // sin conexión: seguimos con la cuenta guardada
     if (user) { ls.set(ACCOUNT_KEY, user); DB.use(dbNameFor(user.id)); setStatus('synced'); }
     else ls.del(ACCOUNT_KEY);
@@ -131,9 +131,9 @@ const Cloud = (() => {
   /* ---------- Cuenta ---------- */
   const redirectTo = () => location.origin + location.pathname;
 
-  async function signUp(email, password) {
+  async function signUp(email, password, username) {
     loggingIn = true;
-    const { data, error } = await sb.auth.signUp({ email, password, options: { emailRedirectTo: redirectTo() } });
+    const { data, error } = await sb.auth.signUp({ email, password, options: { emailRedirectTo: redirectTo(), data: { username } } });
     loggingIn = !!data?.session;
     if (error) throw error;
     if (data.session?.user) { await afterLogin(data.session.user); return 'in'; }
@@ -166,7 +166,27 @@ const Cloud = (() => {
     ls.set(ACCOUNT_KEY, user);
   }
   const profile = () => user?.profile || {};
-  const displayName = () => { const p = profile(); return ([p.firstName, p.lastName].filter(Boolean).join(' ') || user?.email || '').trim(); };
+  const displayName = () => { const p = profile(); return ([p.firstName, p.lastName].filter(Boolean).join(' ') || user?.username || user?.email || '').trim(); };
+
+  /* Nombres de usuario: únicos sin distinguir mayúsculas (tabla public.usernames). */
+  const USERNAME_RE = /^[A-Za-z0-9._-]{3,20}$/;
+  async function usernameAvailable(name) {
+    const { data, error } = await sb.rpc('username_available', { p_username: name });
+    if (error) throw error;
+    return !!data;
+  }
+  async function loadUsername() {
+    if (!user || !sb) return null;
+    const { data, error } = await sb.from('usernames').select('username').eq('user_id', user.id).maybeSingle();
+    if (error) throw error;
+    user.username = data?.username || null; ls.set(ACCOUNT_KEY, user);
+    return user.username;
+  }
+  async function setUsername(name) {
+    const { error } = await sb.rpc('set_username', { p_username: name });
+    if (error) throw error;
+    user.username = name; ls.set(ACCOUNT_KEY, user);
+  }
 
   async function updatePassword(password) {
     const { error } = await sb.auth.updateUser({ password });
@@ -196,7 +216,7 @@ const Cloud = (() => {
     }
     let rec = false; try { rec = sessionStorage.getItem('bl-recovery') === '1'; sessionStorage.removeItem('bl-recovery'); } catch (_) { /* */ }
     if (rec && user) AccountUI.newPasswordDialog({ recovery: true });
-    if (user) syncNow();
+    if (user) { syncNow(); loadUsername().then(() => AccountUI.renderBadge()).catch(() => { /* sin conexión */ }); }
   }
 
   async function signOut() {
@@ -222,7 +242,7 @@ const Cloud = (() => {
   }
 
   return {
-    init, afterStartup, syncNow, pull, signUp, signIn, signOut, resetPassword, verifyPassword, updatePassword, saveProfile, profile, displayName, deleteAccount, pendingCount,
+    init, afterStartup, syncNow, pull, signUp, signIn, signOut, resetPassword, verifyPassword, updatePassword, saveProfile, profile, displayName, usernameAvailable, loadUsername, setUsername, USERNAME_RE, deleteAccount, pendingCount,
     available: () => !!sb,
     user: () => user,
     status: () => ({ status, msg: statusMsg, pending: pendingCount() }),
