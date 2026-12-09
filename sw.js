@@ -1,5 +1,5 @@
 /* Service worker: permite usar la app sin conexión una vez instalada. */
-const CACHE = 'benchlab-v12';
+const CACHE = 'benchlab-v13';
 const FILES = ['./', './index.html', './manifest.json', './css/styles.css', './icons/icon.svg', './icons/icon-192.png', './icons/icon-512.png',
   './lib/html2pdf.bundle.min.js', './lib/docx.umd.js', './lib/supabase.js', './js/config.js', './js/cloud.js', './js/account.js',
   './js/db.js', './js/common.js', './js/board.js', './js/library.js', './js/export.js', './js/sessions.js', './js/app.js'];

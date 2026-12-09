@@ -32,16 +32,29 @@ function toast(msg) {
 
 const Modal = {
   locked: false,
-  open(html, onMount, { locked = false } = {}) {
+  anchor: null,
+  /* anchor: elemento bajo el que se despliega (menú de perfil). Sin anchor: ventana centrada. */
+  open(html, onMount, { locked = false, anchor = null } = {}) {
     Modal.locked = locked;
+    Modal.anchor = anchor;
     $('#modalBox').innerHTML = html;
+    $('#modal').classList.toggle('popover', !!anchor);
+    Modal.place();
     $('#modal').classList.remove('hidden');
     $$('[data-close]', $('#modalBox')).forEach(b => b.onclick = () => Modal.close());
     onMount && onMount($('#modalBox'));
   },
-  close() { Modal.locked = false; $('#modal').classList.add('hidden'); $('#modalBox').innerHTML = ''; },
+  place() {
+    const box = $('#modalBox');
+    if (!Modal.anchor) { box.style.top = box.style.right = ''; return; }
+    const r = Modal.anchor.getBoundingClientRect();
+    box.style.top = Math.round(r.bottom + 8) + 'px';
+    box.style.right = Math.max(8, Math.round(window.innerWidth - r.right)) + 'px';
+  },
+  close() { Modal.anchor = null; Modal.locked = false; $('#modal').classList.add('hidden'); $('#modalBox').innerHTML = ''; },
 };
 document.addEventListener('keydown', e => { if (e.key === 'Escape' && !Modal.locked && !$('#modal').classList.contains('hidden')) Modal.close(); });
+window.addEventListener('resize', () => { if (Modal.anchor) Modal.place(); });
 $('#modal').addEventListener('pointerdown', e => { if (e.target.id === 'modal' && !Modal.locked) Modal.close(); });
 
 function confirmDialog(text) {

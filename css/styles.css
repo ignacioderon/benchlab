@@ -268,6 +268,24 @@ textarea.input { resize: vertical; min-height: 64px; }
 
 .app-version { text-align: center; color: var(--muted); font-size: .75rem; margin-top: 32px; }
 
+/* ---------- Menú de perfil (desplegable bajo el icono de usuario) ---------- */
+.modal.popover { background: rgba(15,17,22,.12); padding: 0; display: block; }
+.modal.popover .modal-box { position: fixed; width: 320px; max-width: calc(100vw - 16px); max-height: calc(100vh - 80px); border-radius: 12px;
+  box-shadow: 0 10px 30px rgba(0,0,0,.22), 0 0 0 1px rgba(0,0,0,.06); font-size: .88rem; animation: popIn .12s ease-out; transform-origin: top right; }
+.modal.popover .modal-head { padding: 10px 14px; }
+.modal.popover .modal-head h3 { font-size: .98rem; }
+.modal.popover .modal-body { padding: 12px 14px; gap: 8px; }
+.modal.popover .btn { min-height: 34px; padding: 6px 12px; font-size: .86rem; }
+.modal.popover .btn.small { min-height: 28px; padding: 3px 8px; }
+.modal.popover .input { min-height: 34px; padding: 6px 9px; font-size: .9rem; }
+.modal.popover .field label { font-size: .74rem; }
+.modal.popover .seg button { padding: 6px; font-size: .85rem; }
+.modal.popover .acc-card { padding: 9px; gap: 10px; }
+.modal.popover .acc-avatar.big { width: 38px; height: 38px; font-size: 1.1rem; }
+.modal.popover .small-print { font-size: .72rem; }
+.modal.popover .auth-form { max-width: none; }
+@keyframes popIn { from { opacity: 0; transform: scale(.96); } to { opacity: 1; transform: none; } }
+
 /* ---------- Responsive ---------- */
 @media (max-width: 1000px) {
   .lib-head { grid-template-columns: 1fr 1fr; }

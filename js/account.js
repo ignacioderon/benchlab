@@ -86,7 +86,7 @@ const AccountUI = (() => {
           }
         } catch (e) { msg(niceError(e)); btn.disabled = false; btn.textContent = isIn ? 'Entrar' : 'Crear cuenta'; }
       };
-    });
+    }, { anchor: $('#btnAccount') });
   }
 
   function accountDialog() {
@@ -109,7 +109,7 @@ const AccountUI = (() => {
         if (!(await confirmDialog('Se borrarán tu cuenta y TODAS tus sesiones, pizarras y ejercicios guardados en la nube y en este dispositivo. No se puede deshacer. ¿Continuar?'))) return;
         try { await Cloud.deleteAccount(); } catch (e) { toast(niceError(e)); }
       };
-    });
+    }, { anchor: $('#btnAccount') });
   }
 
   /* Cambio de contraseña.
@@ -143,7 +143,7 @@ const AccountUI = (() => {
         } catch (e) { msg(niceError(e)); }
         finally { btn.disabled = false; btn.textContent = 'Guardar contraseña'; }
       };
-    });
+    }, { anchor: $('#btnAccount') });
   }
 
 
