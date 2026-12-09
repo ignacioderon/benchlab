@@ -186,6 +186,7 @@ const Board = (() => {
     const stage = $('#boardStage');
     stage.innerHTML = `<svg xmlns="${NS}" viewBox="0 0 ${f.vw} ${f.vh}" width="${f.vw}" height="${f.vh}"><defs>${markerDefs()}</defs><g id="fieldLayer">${f.body}</g><g id="itemsLayer"></g></svg>`;
     svg = $('svg', stage);
+    svg.style.setProperty('--ar', (f.vw / f.vh).toFixed(4));
     layerItems = $('#itemsLayer', svg);
     drawItems();
     bindPointer();

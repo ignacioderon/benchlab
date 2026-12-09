@@ -139,8 +139,15 @@ textarea.input { resize: vertical; min-height: 64px; }
 .board-head { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 10px; }
 .board-head .title-input { flex: 1; min-width: 200px; }
 .board-head select { width: auto; }
-.board-stage { flex: 1; display: flex; align-items: center; justify-content: center; min-height: 300px; }
-.board-stage svg { max-width: 100%; max-height: calc(100vh - 170px); width: 100%; height: auto; touch-action: none; user-select: none; border-radius: 6px; box-shadow: var(--shadow); }
+/* El campo nunca se desborda: su ancho se limita para que quepa en alto, y nunca se centra con desbordamiento. */
+.board-stage { --board-offset: 200px; flex: 0 0 auto; display: flex; align-items: flex-start; justify-content: center; position: relative; z-index: 0; }
+.board-stage svg {
+  display: block; aspect-ratio: var(--ar, 1.5); height: auto; max-width: 100%;
+  width: min(100%, calc((100vh - var(--board-offset)) * var(--ar, 1.5)));
+  touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; border-radius: 6px; box-shadow: var(--shadow);
+}
+@supports (height: 100dvh) { .board-stage svg { width: min(100%, calc((100dvh - var(--board-offset)) * var(--ar, 1.5))); } }
+.board-head { position: relative; z-index: 1; }
 .board-stage svg .sel { filter: drop-shadow(0 0 3px #ffeb3b) drop-shadow(0 0 2px #ffeb3b); }
 
 /* ---------- Library ---------- */
@@ -244,8 +251,7 @@ textarea.input { resize: vertical; min-height: 64px; }
   .tool-grid { display: flex; }
   .tool { min-width: 52px; }
   .color-row { flex-wrap: nowrap; align-items: center; }
-  .board-stage { align-items: flex-start; min-height: 0; flex: none; }
-  .board-stage svg { max-height: none; }
+  .board-stage { --board-offset: 300px; }
   .sheet-actions { top: -12px; }
 }
 @media (max-width: 520px) {
