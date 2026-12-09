@@ -154,20 +154,14 @@ const Cloud = (() => {
     if (error) throw error;
   }
 
-  /* Tras iniciar sesión: ofrecer copiar lo que había sin cuenta y recargar con los datos del usuario. */
+  /* Tras iniciar sesión: se cargan siempre y solo los datos guardados en la cuenta.
+     Lo creado sin cuenta en este dispositivo no se mezcla: sigue disponible al usar la app sin cuenta. */
   async function afterLogin(u) {
     loggingIn = true;
-    const guest = DB.isGuest() ? await DB.dumpOf(DB.GUEST) : null;
     user = { id: u.id, email: u.email };
     ls.set(ACCOUNT_KEY, user);
     DB.use(dbNameFor(user.id));
-    const counts = guest ? DB.STORES.map(s => guest[s].length) : [0, 0, 0];
-    if (guest && counts.some(Boolean) && await AccountUI.askImport(counts)) {
-      for (const s of DB.STORES) for (const o of guest[s]) {
-        const existing = await DB.get(s, o.id);
-        if (!existing || (existing.updatedAt || 0) < (o.updatedAt || 0)) { await DB.put(s, o, { silent: true }); queue(s, o.id, 'put'); }
-      }
-    }
+    ls.del(lastPullKey());   // descarga completa de la cuenta
     await pull();
     await push();
     history.replaceState(null, '', location.pathname);

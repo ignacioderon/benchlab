@@ -72,7 +72,8 @@ const App = (() => {
     let pulled = -1;
     if (Cloud.user() && navigator.onLine) pulled = await Promise.race([Cloud.pull(), new Promise(r => setTimeout(() => r(-1), 8000))]);
     Board.init();
-    await Library.init({ allowSeed: !Cloud.user() || pulled >= 0 });
+    await Library.init({ allowSeed: !Cloud.user() });
+    void pulled;
     await Sessions.init();
     show('home');
     await Cloud.afterStartup();

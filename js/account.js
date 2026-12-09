@@ -127,20 +127,6 @@ const AccountUI = (() => {
     });
   }
 
-  function askImport([ns, ne, nb]) {
-    return new Promise(res => {
-      const parts = [ns && `${ns} sesiones`, ne && `${ne} ejercicios`, nb && `${nb} pizarras`].filter(Boolean).join(', ');
-      Modal.open(`<div class="modal-head"><h3>¿Llevar tus datos a la cuenta?</h3></div>
-        <div class="modal-body"><p style="margin:0">En este dispositivo tienes datos creados sin cuenta (${parts}).</p>
-        <p style="margin:0">¿Quieres copiarlos a tu cuenta para tenerlos en todos tus dispositivos?</p>
-        <p class="muted" style="margin:0">Si dices que no, seguirán aquí y los verás al usar la app sin cuenta.</p></div>
-        <div class="modal-foot"><button class="btn" id="imNo">No, empezar de cero</button><button class="btn primary" id="imYes">Sí, copiarlos</button></div>`, box => {
-        $('#imNo', box).onclick = () => { Modal.close(); res(false); };
-        $('#imYes', box).onclick = () => { Modal.close(); res(true); };
-      }, { locked: true });
-    });
-  }
-
   function init() {
     $('#btnAccount').onclick = dialog;
     Cloud.onStatus(renderBadge);
@@ -149,5 +135,5 @@ const AccountUI = (() => {
     renderBadge();
   }
 
-  return { init, dialog, renderBadge, askImport, newPasswordDialog };
+  return { init, dialog, renderBadge, newPasswordDialog };
 })();
