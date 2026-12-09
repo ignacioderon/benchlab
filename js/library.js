@@ -203,68 +203,20 @@ const Library = (() => {
     });
   }
 
-  async function seedIfEmpty() {
-    const key = DB.isGuest() ? 'pfc-seeded' : 'pfc-seeded:' + DB.name();
-    try { if (localStorage.getItem(key)) return; localStorage.setItem(key, '1'); } catch (_) { return; }
-    if ((await DB.all('exercises')).length) return;
-    const lane = (x) => ({ id: uid(), type: 'line', style: 'lane', x, y: 45, x2: x, y2: 560, color: '#d32f3a' });
-    const seeds = [
-      {
-        title: 'Oleada entrada', type: 'Oleada', phase: 'Ataque organizado', strategy: 'Oleada', objectives: 'Mejorar el regate y la entrada',
-        conditional: '-', time: '2x7\'', space: 'Medio campo en 3 carriles', situation: 'Sectorial', coordination: 'Jugador', players: '6 + portero',
-        technical: 'Regate-Conducción-Entrada', tactical: '-', collective: '-', categories: ['Alevín', 'Infantil'],
-        description: 'Se juega un 3 vs 3, el objetivo es hacer gol a portería.',
-        rules: 'En defensa no se puede salir del carril.\nEn ataque no podemos pasar el balón o entrar en otro carril si no hemos superado a nuestro rival.',
-        instructions: 'Cambiar la dirección en el regate.\nHacer cambios de ritmo para despistar al rival.\nEvitar ser superados.',
-        board: { field: 'half', items: [lane(267), lane(493),
-          { id: uid(), type: 'player', team: 'gk', x: 380, y: 70, label: '1' },
-          { id: uid(), type: 'player', team: 'a', x: 160, y: 420, label: '2' }, { id: uid(), type: 'player', team: 'a', x: 380, y: 440, label: '3' }, { id: uid(), type: 'player', team: 'a', x: 600, y: 420, label: '4' },
-          { id: uid(), type: 'player', team: 'b', x: 150, y: 520, label: '7' }, { id: uid(), type: 'player', team: 'b', x: 395, y: 530, label: '9' }, { id: uid(), type: 'player', team: 'b', x: 610, y: 515, label: '11' },
-          { id: uid(), type: 'ball', x: 415, y: 505 },
-          { id: uid(), type: 'line', style: 'dribble', x: 395, y: 505, x2: 340, y2: 360, color: '#111111' }] },
-      },
-      {
-        title: 'Rondo 4x2 con transición', type: 'Rondo', phase: 'Transición defensa-ataque', strategy: 'Global', objectives: 'Mantener la posesión y reaccionar a la pérdida',
-        time: '4x3\'', space: '12x12 m', situation: 'Grupal', coordination: 'Jugador-compañero', players: '6', technical: 'Pase-Control orientado', tactical: 'Apoyos y desmarques de apoyo',
-        collective: 'Conservación', categories: ['Infantil', 'Cadete', 'Juvenil', 'Amateur'],
-        description: '4 jugadores fuera del cuadrado mantienen la posesión frente a 2 defensores en el interior.',
-        rules: 'Máximo 2 toques.\nSi el defensor roba, cambia con el que ha perdido el balón.', instructions: 'Perfilarse antes de recibir.\nPase al pie alejado del defensor.',
-        board: { field: 'free', items: [
-          { id: uid(), type: 'zone', x: 260, y: 120, x2: 580, y2: 420, color: '#f5c518' },
-          { id: uid(), type: 'player', team: 'a', x: 420, y: 110, label: '1' }, { id: uid(), type: 'player', team: 'a', x: 590, y: 270, label: '2' },
-          { id: uid(), type: 'player', team: 'a', x: 420, y: 430, label: '3' }, { id: uid(), type: 'player', team: 'a', x: 250, y: 270, label: '4' },
-          { id: uid(), type: 'player', team: 'b', x: 380, y: 240, label: '' }, { id: uid(), type: 'player', team: 'b', x: 460, y: 300, label: '' },
-          { id: uid(), type: 'ball', x: 440, y: 125 },
-          { id: uid(), type: 'line', style: 'pass', x: 430, y: 125, x2: 575, y2: 260, color: '#111111' },
-          { id: uid(), type: 'line', style: 'pass', x: 580, y: 285, x2: 270, y2: 280, color: '#111111' }] },
-      },
-      {
-        title: 'Salida de balón 1-4-3-3 ante presión alta', type: 'Salida de balón', phase: 'Ataque organizado', strategy: 'Descubrimiento guiado',
-        objectives: 'Progresar desde portero superando la primera línea de presión', time: '3x8\'', space: 'Campo completo', situation: 'Colectiva', coordination: 'Equipo',
-        players: '11 vs 6', technical: 'Pase-Control', tactical: 'Fijar y atraer, superioridad en primera línea', collective: 'Salida de balón', categories: ['Cadete', 'Juvenil', 'Amateur', 'Profesional'],
-        description: 'El equipo A inicia desde el portero y debe superar la línea de medio campo con balón controlado.',
-        rules: 'Saque del portero siempre en corto.\nEl pivote no puede recibir de espaldas con presión.', instructions: 'Centrales abiertos a la altura del área.\nLaterales altos para dar amplitud.\nPivote entre líneas para dar apoyo.',
-        board: { field: 'full', items: [] }, formation: '1-4-3-3',
-      },
-    ];
-    for (const s of seeds) {
-      if (s.formation) {
-        const pos = [[.02, .5], [.14, .2], [.14, .8], [.36, .05], [.36, .95], [.3, .5], [.55, .3], [.55, .7], [.85, .1], [.9, .5], [.85, .9]];
-        s.board.items = pos.map(([nx, ny], i) => ({ id: uid(), type: 'player', team: i ? 'a' : 'gk', x: Math.round(40 + nx * 525), y: Math.round(40 + ny * 680), label: String(i + 1) }));
-        [[.3, .2], [.3, .8], [.42, .5], [.5, .3], [.5, .7], [.34, .5]].forEach(([nx, ny]) => s.board.items.push({ id: uid(), type: 'player', team: 'b', x: Math.round(40 + nx * 1050), y: Math.round(40 + ny * 680), label: '' }));
-        s.board.items.push({ id: uid(), type: 'ball', x: 70, y: 380 },
-          { id: uid(), type: 'line', style: 'pass', x: 60, y: 380, x2: 105, y2: 185, color: '#111111' },
-          { id: uid(), type: 'line', style: 'run', x: 230, y: 74, x2: 370, y2: 60, color: '#1e5bd8' },
-          { id: uid(), type: 'line', style: 'run', x: 230, y: 686, x2: 370, y2: 700, color: '#1e5bd8' });
-        delete s.formation;
-      }
-      s.id = 'ejemplo-' + seeds.indexOf(s);   // id fijo: los ejemplos no se duplican al sincronizar
-      try { s.image = await Board.renderPNG(s.board, 1.5); } catch (_) { /* miniatura en SVG */ }
-      await DB.put('exercises', s);
+  /* Las versiones anteriores creaban 3 ejercicios de ejemplo en el modo sin cuenta.
+     Se quitan una sola vez, y solo si siguen exactamente como se crearon (nunca editados). */
+  const EXAMPLE_TITLES = ['Oleada entrada', 'Rondo 4x2 con transición', 'Salida de balón 1-4-3-3 ante presión alta'];
+  async function removeUntouchedExamples() {
+    if (!DB.isGuest()) return;
+    try { if (localStorage.getItem('bl-examples-removed')) return; } catch (_) { return; }
+    for (const e of await DB.all('exercises')) {
+      const isExample = e.id.startsWith('ejemplo-') || EXAMPLE_TITLES.includes(e.title);
+      if (isExample && e.createdAt && e.updatedAt === e.createdAt) await DB.del('exercises', e.id);
     }
+    try { localStorage.setItem('bl-examples-removed', '1'); } catch (_) { /* */ }
   }
 
-  function init({ allowSeed = true } = {}) {
+  function init() {
     fillFilters();
     ['libSearch'].forEach(id => $('#' + id).oninput = renderGrid);
     ['libFilterType', 'libFilterPhase', 'libFilterCat', 'libSort', 'libOnlyFav'].forEach(id => $('#' + id).onchange = () => { if (id === 'libFilterType') chipType = ''; renderGrid(); });
@@ -274,7 +226,7 @@ const Library = (() => {
     $('#libSelect').onclick = () => { setSelectMode(true, false); filtered().forEach(e => picked.add(e.id)); renderGrid(); };
     $('#libSelNone').onclick = () => { picked.clear(); renderGrid(); };
     $('#libSelDelete').onclick = deletePicked;
-    return (allowSeed ? seedIfEmpty() : Promise.resolve()).then(refresh);
+    return removeUntouchedExamples().then(refresh);
   }
 
   return { init, refresh, editExercise, pick };

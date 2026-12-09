@@ -1,5 +1,5 @@
 /* Navegación entre ventanas, copia de seguridad y arranque. */
-const APP_VERSION = '11';
+const APP_VERSION = '12';
 const App = (() => {
   function show(view) {
     $$('.tab').forEach(t => t.classList.toggle('active', t.dataset.view === view));
@@ -73,7 +73,7 @@ const App = (() => {
     let pulled = -1;
     if (Cloud.user() && navigator.onLine) pulled = await Promise.race([Cloud.pull(), new Promise(r => setTimeout(() => r(-1), 8000))]);
     Board.init();
-    await Library.init({ allowSeed: !Cloud.user() });
+    await Library.init();
     void pulled;
     await Sessions.init();
     show('home');
