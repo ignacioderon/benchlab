@@ -10,7 +10,7 @@
   <link rel="manifest" href="manifest.json">
   <link rel="icon" href="icons/icon.svg" type="image/svg+xml">
   <link rel="apple-touch-icon" href="icons/icon-192.png">
-  <link rel="stylesheet" href="css/styles.css">
+  <link rel="stylesheet" href="css/styles.css?v=10">
 </head>
 <body>
   <header class="topbar">
@@ -54,6 +54,7 @@
           </button>
         </div>
         <div class="home-recent" id="homeRecent"></div>
+        <p class="app-version" id="appVersion"></p>
       </div>
     </section>
 
@@ -111,7 +112,7 @@
           <option value="fav">Favoritos primero</option>
         </select>
         <label class="chk"><input type="checkbox" id="libOnlyFav"> ★ Solo favoritos</label>
-        <button class="btn" id="libSelect">☑ Seleccionar</button>
+        <button class="btn" id="libSelect">☑ Seleccionar todos</button>
         <button class="btn primary" id="libNew">+ Nuevo ejercicio</button>
       </div>
       <div id="libSelBar" class="sel-bar hidden">
@@ -134,15 +135,15 @@
   <script src="lib/html2pdf.bundle.min.js"></script>
   <script src="lib/docx.umd.js"></script>
   <script src="lib/supabase.js"></script>
-  <script src="js/config.js"></script>
-  <script src="js/db.js"></script>
-  <script src="js/common.js"></script>
-  <script src="js/board.js"></script>
-  <script src="js/library.js"></script>
-  <script src="js/export.js"></script>
-  <script src="js/sessions.js"></script>
-  <script src="js/cloud.js"></script>
-  <script src="js/account.js"></script>
-  <script src="js/app.js"></script>
+  <script src="js/config.js?v=10"></script>
+  <script src="js/db.js?v=10"></script>
+  <script src="js/common.js?v=10"></script>
+  <script src="js/board.js?v=10"></script>
+  <script src="js/library.js?v=10"></script>
+  <script src="js/export.js?v=10"></script>
+  <script src="js/sessions.js?v=10"></script>
+  <script src="js/cloud.js?v=10"></script>
+  <script src="js/account.js?v=10"></script>
+  <script src="js/app.js?v=10"></script>
 </body>
 </html>

@@ -64,25 +64,27 @@ const Library = (() => {
       `<div class="empty" style="grid-column:1/-1"><div class="big">📚</div><p>${items.length ? 'Ningún ejercicio coincide con la búsqueda.' : 'Tu biblioteca está vacía. Crea tu primer ejercicio.'}</p></div>`;
     $('#libGrid').classList.toggle('selecting', selectMode);
     $$('[data-ex]', $('#libGrid')).forEach(c => {
-      if (selectMode) c.insertAdjacentHTML('afterbegin', '<span class="pick-mark"></span>');
-      c.classList.toggle('picked', picked.has(c.dataset.ex));
-      c.onclick = () => {
-        if (!selectMode) return showDetail(items.find(e => e.id === c.dataset.ex));
-        const id = c.dataset.ex;
+      const id = c.dataset.ex;
+      c.insertAdjacentHTML('afterbegin', '<button class="pick-mark" type="button" title="Marcar para borrar" aria-label="Marcar"></button>');
+      c.classList.toggle('picked', picked.has(id));
+      const toggle = () => {
+        if (!selectMode) setSelectMode(true, false);
         picked.has(id) ? picked.delete(id) : picked.add(id);
         c.classList.toggle('picked', picked.has(id));
         updateSelBar();
       };
+      $('.pick-mark', c).onclick = ev => { ev.stopPropagation(); toggle(); };
+      c.onclick = () => selectMode ? toggle() : showDetail(items.find(e => e.id === id));
     });
     updateSelBar();
   }
 
   /* ---------- Selección múltiple ---------- */
-  function setSelectMode(on) {
+  function setSelectMode(on, rerender = true) {
     selectMode = on; picked.clear();
     $('#libSelBar').classList.toggle('hidden', !on);
     $('#libSelect').classList.toggle('hidden', on);
-    renderGrid();
+    if (rerender) renderGrid(); else $('#libGrid').classList.toggle('selecting', on);
   }
   function updateSelBar() {
     if (!selectMode) return;
@@ -267,9 +269,9 @@ const Library = (() => {
     ['libSearch'].forEach(id => $('#' + id).oninput = renderGrid);
     ['libFilterType', 'libFilterPhase', 'libFilterCat', 'libSort', 'libOnlyFav'].forEach(id => $('#' + id).onchange = () => { if (id === 'libFilterType') chipType = ''; renderGrid(); });
     $('#libNew').onclick = () => editExercise({});
-    $('#libSelect').onclick = () => setSelectMode(true);
     $('#libSelCancel').onclick = () => setSelectMode(false);
     $('#libSelAll').onclick = () => { filtered().forEach(e => picked.add(e.id)); renderGrid(); };
+    $('#libSelect').onclick = () => { setSelectMode(true, false); filtered().forEach(e => picked.add(e.id)); renderGrid(); };
     $('#libSelNone').onclick = () => { picked.clear(); renderGrid(); };
     $('#libSelDelete').onclick = deletePicked;
     return (allowSeed ? seedIfEmpty() : Promise.resolve()).then(refresh);

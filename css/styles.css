@@ -256,11 +256,17 @@ textarea.input { resize: vertical; min-height: 64px; }
 .grid.selecting .ex-card { position: relative; outline: 2px solid transparent; transition: outline-color .1s; }
 .grid.selecting .ex-card:hover { transform: none; }
 .grid.selecting .ex-card.picked { outline-color: var(--accent); }
-.pick-mark { position: absolute; top: 8px; left: 8px; z-index: 2; width: 26px; height: 26px; border-radius: 50%; background: rgba(255,255,255,.92);
-  border: 2px solid #9aa3ae; box-shadow: 0 1px 3px rgba(0,0,0,.25); display: flex; align-items: center; justify-content: center; font-weight: 800; color: #fff; }
+.ex-card { position: relative; }
+.pick-mark { position: absolute; top: 8px; left: 8px; z-index: 2; width: 30px; height: 30px; padding: 0; border-radius: 7px; cursor: pointer;
+  background: rgba(255,255,255,.95); border: 2px solid #8a94a1; box-shadow: 0 1px 4px rgba(0,0,0,.3); display: flex; align-items: center; justify-content: center;
+  font-weight: 800; font-size: 1rem; color: #fff; }
+.pick-mark:hover { border-color: var(--accent); }
 .ex-card.picked .pick-mark { background: var(--accent); border-color: var(--accent); }
 .ex-card.picked .pick-mark::after { content: '✓'; }
+.pick-grid .pick-mark { display: none; }
 @media (max-width: 520px) { .sel-bar .spacer { display: none; } }
+
+.app-version { text-align: center; color: var(--muted); font-size: .75rem; margin-top: 32px; }
 
 /* ---------- Responsive ---------- */
 @media (max-width: 1000px) {

@@ -1,4 +1,5 @@
 /* Navegación entre ventanas, copia de seguridad y arranque. */
+const APP_VERSION = '10';
 const App = (() => {
   function show(view) {
     $$('.tab').forEach(t => t.classList.toggle('active', t.dataset.view === view));
@@ -77,7 +78,14 @@ const App = (() => {
     await Sessions.init();
     show('home');
     await Cloud.afterStartup();
-    if ('serviceWorker' in navigator && location.protocol.startsWith('http')) navigator.serviceWorker.register('sw.js').catch(() => {});
+    if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
+      // Busca versión nueva en cada apertura; si la hay, recarga una vez para usarla.
+      const hadController = !!navigator.serviceWorker.controller;
+      let reloaded = false;
+      navigator.serviceWorker.addEventListener('controllerchange', () => { if (hadController && !reloaded) { reloaded = true; location.reload(); } });
+      navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' }).then(r => r.update()).catch(() => {});
+    }
+    $('#appVersion').textContent = 'BenchLab · versión ' + APP_VERSION;
     if (navigator.storage?.persist) navigator.storage.persist().catch(() => {});
   }
 
