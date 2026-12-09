@@ -31,7 +31,7 @@ const Cloud = (() => {
     try { session = (await sb.auth.getSession()).data.session; } catch (_) { /* sin conexión */ }
     const saved = ls.get(ACCOUNT_KEY, null);
     if (session?.user && fromLink && !saved) deferredLogin = session.user;   // llega desde el enlace del correo
-    else if (session?.user) user = { id: session.user.id, email: session.user.email };
+    else if (session?.user) user = { id: session.user.id, email: session.user.email, profile: session.user.user_metadata?.profile || saved?.profile || {} };
     else if (saved && !navigator.onLine) user = saved;   // sin conexión: seguimos con la cuenta guardada
     if (user) { ls.set(ACCOUNT_KEY, user); DB.use(dbNameFor(user.id)); setStatus('synced'); }
     else ls.del(ACCOUNT_KEY);
@@ -158,6 +158,16 @@ const Cloud = (() => {
     throw error;
   }
 
+  /* Datos personales del usuario: se guardan en su cuenta y aparecen en todos sus dispositivos. */
+  async function saveProfile(profile) {
+    const { data, error } = await sb.auth.updateUser({ data: { profile } });
+    if (error) throw error;
+    user.profile = data.user?.user_metadata?.profile || profile;
+    ls.set(ACCOUNT_KEY, user);
+  }
+  const profile = () => user?.profile || {};
+  const displayName = () => { const p = profile(); return ([p.firstName, p.lastName].filter(Boolean).join(' ') || user?.email || '').trim(); };
+
   async function updatePassword(password) {
     const { error } = await sb.auth.updateUser({ password });
     if (error) throw error;
@@ -167,7 +177,7 @@ const Cloud = (() => {
      Lo creado sin cuenta en este dispositivo no se mezcla: sigue disponible al usar la app sin cuenta. */
   async function afterLogin(u) {
     loggingIn = true;
-    user = { id: u.id, email: u.email };
+    user = { id: u.id, email: u.email, profile: u.user_metadata?.profile || {} };
     ls.set(ACCOUNT_KEY, user);
     DB.use(dbNameFor(user.id));
     ls.del(lastPullKey());   // descarga completa de la cuenta
@@ -212,7 +222,7 @@ const Cloud = (() => {
   }
 
   return {
-    init, afterStartup, syncNow, pull, signUp, signIn, signOut, resetPassword, verifyPassword, updatePassword, deleteAccount, pendingCount,
+    init, afterStartup, syncNow, pull, signUp, signIn, signOut, resetPassword, verifyPassword, updatePassword, saveProfile, profile, displayName, deleteAccount, pendingCount,
     available: () => !!sb,
     user: () => user,
     status: () => ({ status, msg: statusMsg, pending: pendingCount() }),

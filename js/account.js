@@ -29,16 +29,18 @@ const AccountUI = (() => {
     return [icon, `${txt}${st.pending && s !== 'syncing' ? ` · ${st.pending} cambios pendientes` : ''}`];
   }
 
+  const initial = () => (Cloud.displayName() || '?')[0].toUpperCase();
+
   function renderBadge() {
     const u = Cloud.user(), b = $('#btnAccount');
     if (!b) return;
     const [icon] = statusText();
-    b.innerHTML = u ? `<span class="acc-avatar">${esc(u.email[0].toUpperCase())}</span><span class="acc-dot">${icon}</span>` : '👤 <span class="acc-label">Entrar</span>';
-    b.title = u ? `${u.email} · ${statusText()[1]}` : 'Iniciar sesión o crear cuenta';
+    b.innerHTML = u ? `<span class="acc-avatar">${esc(initial())}</span><span class="acc-dot">${icon}</span>` : '👤 <span class="acc-label">Entrar</span>';
+    b.title = u ? `${Cloud.displayName()} · ${statusText()[1]}` : 'Iniciar sesión o crear cuenta';
     const h = $('#homeAccount');
     if (h) {
       h.innerHTML = u
-        ? `${statusText()[0]} Conectado como <b>${esc(u.email)}</b> · <button class="linkbtn" id="homeAccBtn">Mi cuenta</button>`
+        ? `${statusText()[0]} Conectado como <b>${esc(Cloud.displayName())}</b> · <button class="linkbtn" id="homeAccBtn">Mi cuenta</button>`
         : `Usando BenchLab sin cuenta: tus datos se guardan solo en este dispositivo. <button class="linkbtn" id="homeAccBtn">Inicia sesión</button> para tenerlos en todos tus dispositivos.`;
       $('#homeAccBtn').onclick = dialog;
     }
@@ -90,27 +92,109 @@ const AccountUI = (() => {
   }
 
   function accountDialog() {
-    const u = Cloud.user();
+    const u = Cloud.user(), p = Cloud.profile();
     const [icon, txt] = statusText();
+    const sub = [p.team, p.category].filter(Boolean).join(' · ');
     Modal.open(`<div class="modal-head"><h3>Mi cuenta</h3><button class="btn small" data-close>✕</button></div>
       <div class="modal-body">
-        <div class="acc-card"><span class="acc-avatar big">${esc(u.email[0].toUpperCase())}</span><div><b>${esc(u.email)}</b><div class="muted">${icon} ${esc(txt)}</div>
+        <div class="acc-card"><span class="acc-avatar big">${esc(initial())}</span><div style="min-width:0">
+          <b class="ellipsis">${esc(Cloud.displayName())}</b>
+          ${Cloud.displayName() !== u.email ? `<div class="muted ellipsis">${esc(u.email)}</div>` : ''}
+          ${sub ? `<div class="muted ellipsis">${esc(sub)}</div>` : ''}
+          <div class="muted">${icon} ${esc(txt)}</div>
           ${Cloud.status().status === 'error' ? `<small class="muted">${esc(Cloud.status().msg)}</small>` : ''}</div></div>
-        <p class="muted" style="margin:0">Tus datos se guardan en este dispositivo y en la nube. Si inicias sesión en otro dispositivo (iPad, iPhone, ordenador) verás lo mismo.</p>
-        <button class="btn primary" id="accSync">🔄 Sincronizar ahora</button>
+        <button class="btn" id="accData">👤 Mis datos</button>
+        <button class="btn" id="accSync">🔄 Sincronizar ahora</button>
         <button class="btn" id="accPass">🔑 Cambiar contraseña</button>
         <button class="btn" id="accOut">Cerrar sesión</button>
-        <button class="btn danger" id="accDel">Borrar mi cuenta y todos mis datos</button>
+        <div class="acc-danger"><button class="linkbtn muted-link" id="accDel">Borrar cuenta…</button></div>
       </div>`, box => {
+      $('#accData', box).onclick = profileDialog;
       $('#accSync', box).onclick = async () => { const b = $('#accSync', box); b.disabled = true; b.textContent = 'Sincronizando…'; await Cloud.syncNow(); accountDialog(); };
       $('#accPass', box).onclick = () => newPasswordDialog();
       $('#accOut', box).onclick = async () => { Modal.close(); await Cloud.signOut(); };
-      $('#accDel', box).onclick = async () => {
-        if (!(await confirmDialog('Se borrarán tu cuenta y TODAS tus sesiones, pizarras y ejercicios guardados en la nube y en este dispositivo. No se puede deshacer. ¿Continuar?'))) return;
-        try { await Cloud.deleteAccount(); } catch (e) { toast(niceError(e)); }
+      $('#accDel', box).onclick = deleteAccountDialog;
+    }, { anchor: $('#btnAccount') });
+  }
+
+  /* ---------- Mis datos ---------- */
+  const PROFILE_FIELDS = [
+    ['firstName', 'Nombre', 'text', 'given-name'], ['lastName', 'Apellidos', 'text', 'family-name'],
+    ['role', 'Cargo', 'role'],
+    ['club', 'Club', 'text', 'organization'], ['team', 'Equipo', 'text'],
+    ['category', 'Categoría', 'category'], ['license', 'Titulación', 'license'],
+    ['phone', 'Teléfono (opcional)', 'tel', 'tel'],
+  ];
+  const ROLES = ['Entrenador/a principal', 'Segundo/a entrenador/a', 'Preparador/a físico/a', 'Entrenador/a de porteros', 'Analista', 'Coordinador/a', 'Delegado/a', 'Otro'];
+  const LICENSES = ['Sin titulación', 'Monitor/a', 'UEFA C / Nivel 1', 'UEFA B / Nivel 2', 'UEFA A / Nivel 3', 'UEFA Pro', 'Otra'];
+
+  function profileDialog() {
+    const p = Cloud.profile();
+    const field = ([k, label, type, ac]) => {
+      const v = p[k] || '';
+      let input;
+      if (type === 'category') input = `<select class="input" data-p="${k}">${optionList(CATALOG.categories, v, '—')}</select>`;
+      else if (type === 'role') input = `<select class="input" data-p="${k}">${optionList(ROLES, v, '—')}</select>`;
+      else if (type === 'license') input = `<select class="input" data-p="${k}">${optionList(LICENSES, v, '—')}</select>`;
+      else input = `<input class="input" data-p="${k}" type="${type}" value="${esc(v)}" maxlength="60" ${ac ? `autocomplete="${ac}"` : ''}>`;
+      return `<div class="field"><label>${label}</label>${input}</div>`;
+    };
+    Modal.open(`<div class="modal-head"><button class="btn small" id="pdBack" title="Volver">←</button><h3 style="flex:1;margin-left:8px">Mis datos</h3><button class="btn small" data-close>✕</button></div>
+      <form class="modal-body" id="pdForm">
+        <div class="pd-grid">${PROFILE_FIELDS.map(field).join('')}</div>
+        <p class="muted small-print">Estos datos se guardan en tu cuenta y se ven en todos tus dispositivos. El equipo, la categoría y el nombre se usan para rellenar las sesiones nuevas.</p>
+        <p class="auth-msg" id="pdMsg"></p>
+        <button class="btn primary" type="submit" id="pdSave">Guardar</button>
+      </form>`, box => {
+      $('#pdBack', box).onclick = accountDialog;
+      $('[data-p="firstName"]', box).focus();
+      $('#pdForm', box).onsubmit = async ev => {
+        ev.preventDefault();
+        const np = {};
+        $$('[data-p]', box).forEach(el => { const v = el.value.trim(); if (v) np[el.dataset.p] = v; });
+        const btn = $('#pdSave', box); btn.disabled = true; btn.textContent = 'Guardando…';
+        try {
+          await Cloud.saveProfile(np);
+          renderBadge(); App.renderGreeting();
+          toast('Datos guardados'); accountDialog();
+        } catch (e) { $('#pdMsg', box).textContent = niceError(e); btn.disabled = false; btn.textContent = 'Guardar'; }
       };
     }, { anchor: $('#btnAccount') });
   }
+
+  /* ---------- Borrar cuenta: hay que escribir la frase exacta ---------- */
+  const DELETE_PHRASE = 'Quiero borrar la cuenta';
+  function deleteAccountDialog() {
+    const u = Cloud.user();
+    Modal.open(`<div class="modal-head"><h3>Borrar cuenta</h3><button class="btn small" data-close>✕</button></div>
+      <form class="modal-body" id="delForm">
+        <div class="danger-box">
+          <b>Esta acción no se puede deshacer.</b>
+          <p style="margin:6px 0 0">Se borrarán por completo la cuenta <b>${esc(u.email)}</b>, tus datos personales y todas tus sesiones, pizarras y ejercicios, en la nube y en este dispositivo.</p>
+        </div>
+        <div class="field"><label>Para confirmarlo, escribe: <b>${DELETE_PHRASE}</b></label>
+          <input class="input" id="delPhrase" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="${DELETE_PHRASE}"></div>
+        <p class="auth-msg" id="delMsg"></p>
+        <div style="display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap">
+          <button class="btn" type="button" data-close>Cancelar</button>
+          <button class="btn danger-fill" type="submit" id="delGo" disabled>Borrar cuenta definitivamente</button>
+        </div>
+      </form>`, box => {
+      const inp = $('#delPhrase', box), go = $('#delGo', box);
+      const ok = () => inp.value.trim() === DELETE_PHRASE;
+      inp.oninput = () => { go.disabled = !ok(); };
+      inp.onpaste = ev => ev.preventDefault();   // hay que escribirlo, no pegarlo
+      inp.focus();
+      $('#delForm', box).onsubmit = async ev => {
+        ev.preventDefault();
+        if (!ok()) { $('#delMsg', box).textContent = `Escribe exactamente: ${DELETE_PHRASE}`; return; }
+        go.disabled = true; go.textContent = 'Borrando…';
+        try { await Cloud.deleteAccount(); }
+        catch (e) { $('#delMsg', box).textContent = niceError(e); go.disabled = false; go.textContent = 'Borrar cuenta definitivamente'; }
+      };
+    });
+  }
+
 
   /* Cambio de contraseña.
      - Desde «Mi cuenta»: es obligatorio escribir la contraseña actual, que se comprueba con el servidor antes de cambiarla.

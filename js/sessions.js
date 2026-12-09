@@ -245,6 +245,10 @@ const Sessions = (() => {
     current = newSession();
     const last = [...list].sort((a, b) => b.updatedAt - a.updatedAt)[0];
     if (last) { current.team = last.team; current.category = last.category; current.coach = last.coach; current.microcycle = last.microcycle; current.place = last.place; }
+    const p = Cloud.profile();
+    if (!current.team && p.team) current.team = p.team;
+    if (!current.category && p.category) current.category = p.category;
+    if (!current.coach) current.coach = [p.firstName, p.lastName].filter(Boolean).join(' ') || '';
     await save(); renderEditor(); renderList();
     $('[data-s="title"]')?.focus();
   }

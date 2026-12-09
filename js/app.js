@@ -1,5 +1,5 @@
 /* Navegación entre ventanas, copia de seguridad y arranque. */
-const APP_VERSION = '13';
+const APP_VERSION = '16';
 const App = (() => {
   function show(view) {
     $$('.tab').forEach(t => t.classList.toggle('active', t.dataset.view === view));
@@ -39,14 +39,19 @@ const App = (() => {
     });
   }
 
+  function renderGreeting() {
+    const h = new Date().getHours();
+    const p = Cloud.profile(), name = p.firstName || '';
+    $('#homeGreeting').textContent = (h < 13 ? 'Buenos días' : h < 21 ? 'Buenas tardes' : 'Buenas noches') + (name ? ', ' + name : '') + '. ¿Qué quieres preparar hoy?';
+  }
+
   async function renderHome() {
     const [ss, ex, bd] = await Promise.all(DB.STORES.map(s => DB.all(s)));
     const n = (k, one, many) => k ? `${k} ${k === 1 ? one : many}` : '';
     $('#hcSessions').textContent = n(ss.length, 'sesión', 'sesiones');
     $('#hcBoards').textContent = n(bd.length, 'pizarra guardada', 'pizarras guardadas');
     $('#hcExercises').textContent = n(ex.length, 'ejercicio', 'ejercicios');
-    const h = new Date().getHours();
-    $('#homeGreeting').textContent = (h < 13 ? 'Buenos días' : h < 21 ? 'Buenas tardes' : 'Buenas noches') + '. ¿Qué quieres preparar hoy?';
+    renderGreeting();
     const recent = ss.sort((a, b) => b.updatedAt - a.updatedAt).slice(0, 4);
     AccountUI.renderBadge();
     $('#homeRecent').innerHTML = recent.length ? `<h2>Continuar con</h2><div class="list">${recent.map(s =>
@@ -85,11 +90,10 @@ const App = (() => {
       navigator.serviceWorker.addEventListener('controllerchange', () => { if (hadController && !reloaded) { reloaded = true; location.reload(); } });
       navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' }).then(r => r.update()).catch(() => {});
     }
-    $('#appVersion').textContent = 'BenchLab · versión ' + APP_VERSION;
     if (navigator.storage?.persist) navigator.storage.persist().catch(() => {});
   }
 
-  return { init, show, refreshAll };
+  return { init, show, refreshAll, renderGreeting };
 })();
 
 App.init();
