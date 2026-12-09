@@ -1,71 +1,222 @@
 /* Exportación de hojas de sesión a PDF (html2pdf) y Word (docx). */
 const Exporter = (() => {
   const lines = s => String(s || '').split('\n').map(x => x.replace(/^[\s•·\-–]+/, '').trim()).filter(Boolean);
-  const bullets = s => { const l = lines(s); return l.length ? `<ul>${l.map(x => `<li>${esc(x)}</li>`).join('')}</ul>` : '-'; };
-  const dash = v => (v && String(v).trim()) ? esc(v) : '-';
   const fileBase = (sessions, opts) => safeName(opts?.name || (sessions.length === 1 ? (sessions[0].title || 'Sesion') : 'Microciclo'));
 
-  /* ---------- HTML imprimible (PDF) ---------- */
-  function sessionHeader(s) {
-    const r = (a, av, b, bv) => `<tr><th class="left">${a}</th><td>${dash(av)}</td><th class="left">${b}</th><td>${dash(bv)}</td></tr>`;
-    return `<div class="phead"><span>${s.sessionNo ? 'Sesión ' + esc(s.sessionNo) + ' · ' : ''}${esc(s.title || 'Sesión de entrenamiento')}</span><span>${esc(fmtDate(s.date))}</span></div>
-      <table>${r('Equipo', s.team, 'Categoría', s.category)}${r('Microciclo', s.microcycle, 'Día', s.matchDay)}${r('Duración', s.duration ? s.duration + ' min' : '', 'Jugadores', s.players)}
-      ${r('Entrenador/a', s.coach, 'Lugar', s.place)}
-      <tr><th class="left">Objetivo principal</th><td colspan="3">${dash(s.mainObjective)}</td></tr>
-      ${s.secondaryObjective ? `<tr><th class="left">Objetivos secundarios</th><td colspan="3">${esc(s.secondaryObjective)}</td></tr>` : ''}
-      ${s.material ? `<tr><th class="left">Material</th><td colspan="3">${esc(s.material)}</td></tr>` : ''}</table>`;
+  /* ---------- PDF dibujado directamente (texto y tablas reales, sin capturas de pantalla) ---------- */
+  // jsPDF viene dentro de html2pdf: se pide un documento vacío y se le quita su primera página.
+  async function newPdfDoc() {
+    const doc = await html2pdf().set({ margin: 0, jsPDF: { unit: 'mm', format: 'a4', orientation: 'portrait', compress: true } }).from('<div></div>', 'string').toPdf().get('pdf');
+    doc.addPage('a4', 'portrait');
+    doc.deletePage(1);
+    return doc;
+  }
+  // Las fuentes estándar del PDF solo admiten caracteres latinos: se quitan emojis y similares.
+  const clean = v => String(v ?? '').replace(/\r/g, '').replace(/[^\n\t\x20-\x7e\xa0-\xff•–—‘’“”€…]/g, '').trim();
+  const imgInfo = src => new Promise(res => {
+    const i = new Image();
+    i.onload = () => {
+      let data = src, fmt = /^data:image\/png/i.test(src) ? 'PNG' : /^data:image\/jpe?g/i.test(src) ? 'JPEG' : null;
+      if (!fmt) { const c = document.createElement('canvas'); c.width = i.naturalWidth; c.height = i.naturalHeight; const g = c.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, c.width, c.height); g.drawImage(i, 0, 0); data = c.toDataURL('image/jpeg', 0.92); fmt = 'JPEG'; }
+      res({ data, fmt, w: i.naturalWidth, h: i.naturalHeight });
+    };
+    i.onerror = () => res(null);
+    i.src = src;
+  });
+
+  function pdfWriter(doc) {
+    const PW = 210, PH = 297, M = 10, W = PW - 2 * M, TOP = 12, BOTTOM = PH - 14, PAD = 1.8;
+    const C = { accent: [43, 108, 176], dark: [31, 84, 144], soft: [237, 243, 250], line: [168, 196, 226], text: [29, 35, 48], muted: [110, 118, 130], white: [255, 255, 255] };
+    const LH = size => size * 0.3528 * 1.22;
+    let y = TOP;
+    doc.setLineWidth(0.25);
+    doc.setLineHeightFactor(1.22);
+
+    const newPage = () => { doc.addPage(); y = TOP; };
+    const atTop = () => y <= TOP + 0.1;
+    const ensure = h => { if (y + h > BOTTOM && !atTop()) newPage(); };
+
+    /* Celda: { w, text | bullets, head, bold, align, size, fill } → líneas ya partidas al ancho */
+    function prep(c) {
+      const size = c.size || (c.head ? 8.6 : 9);
+      doc.setFont('helvetica', c.head || c.bold ? 'bold' : 'normal'); doc.setFontSize(size);
+      const inner = c.w - 2 * PAD;
+      let lines;
+      if (c.bullets !== undefined) {
+        const items = clean(c.bullets).split('\n').map(x => x.replace(/^[\s•·\-–]+/, '').trim()).filter(Boolean);
+        lines = items.length ? items.flatMap(it => doc.splitTextToSize(it, inner - 3.2).map((l, k) => (k ? '   ' : '• ') + l)) : ['-'];
+      } else {
+        const t = clean(c.text);
+        lines = t ? doc.splitTextToSize(t, inner) : [c.head ? '' : '-'];
+      }
+      return { ...c, size, lines };
+    }
+    const heightOf = (P, lines = P.map(p => p.lines)) => Math.max(...lines.map((l, i) => l.length * LH(P[i].size))) + 2 * PAD;
+    const measure = cells => heightOf(cells.map(prep));
+
+    function drawCells(P, lines, h, x0) {
+      let x = x0;
+      P.forEach((p, i) => {
+        const fill = p.fill || (p.head ? C.soft : C.white);
+        doc.setFillColor(...fill); doc.setDrawColor(...C.line); doc.rect(x, y, p.w, h, 'FD');
+        doc.setFont('helvetica', p.head || p.bold ? 'bold' : 'normal'); doc.setFontSize(p.size); doc.setTextColor(...(p.color || C.text));
+        const align = p.align || (p.head ? 'center' : 'left');
+        const tx = align === 'center' ? x + p.w / 2 : x + PAD;
+        const blockH = lines[i].length * LH(p.size);
+        const ty = p.middle === false ? y + PAD : y + (h - blockH) / 2;
+        if (lines[i].length) doc.text(lines[i], tx, ty, { align, baseline: 'top' });
+        x += p.w;
+      });
+    }
+
+    /* Fila de tabla; si no cabe en lo que queda de página pasa a la siguiente o, si es muy alta, se parte */
+    function row(cells, { x0 = M, minH = 0 } = {}) {
+      const P = cells.map(prep);
+      let rest = P.map(p => p.lines);
+      for (;;) {
+        const need = Math.max(heightOf(P, rest), minH);
+        if (y + need <= BOTTOM) { drawCells(P, rest, need, x0); y += need; return; }
+        if (!atTop() && need < 60) { newPage(); continue; }
+        const avail = BOTTOM - y - 2 * PAD;
+        const take = P.map(p => Math.max(1, Math.floor(avail / LH(p.size))));
+        drawCells(P.map(p => ({ ...p, middle: false })), rest.map((l, i) => l.slice(0, take[i])), BOTTOM - y, x0);
+        rest = rest.map((l, i) => l.slice(take[i]));
+        newPage();
+        if (rest.every(l => !l.length)) return;
+      }
+    }
+
+    function bar(left, right, { size = 12, h = 10, fill = C.accent, gapBefore = 0 } = {}) {
+      if (gapBefore && !atTop()) y += gapBefore;
+      ensure(h + 12);
+      doc.setFillColor(...fill); doc.rect(M, y, W, h, 'F');
+      doc.setTextColor(...C.white); doc.setFont('helvetica', 'bold'); doc.setFontSize(size);
+      const rW = right ? Math.min(doc.getTextWidth(clean(right)) + 2, W * 0.4) : 0;
+      const l = doc.splitTextToSize(clean(left), W - rW - 8)[0] || '';
+      doc.text(l, M + 3, y + h / 2, { baseline: 'middle' });
+      if (right) { doc.setFont('helvetica', 'normal'); doc.setFontSize(size - 1.5); doc.text(clean(right), M + W - 3, y + h / 2, { baseline: 'middle', align: 'right' }); }
+      y += h;
+    }
+
+    function footer(title) {
+      const n = doc.getNumberOfPages();
+      for (let i = 1; i <= n; i++) {
+        doc.setPage(i); doc.setFont('helvetica', 'normal'); doc.setFontSize(7.5); doc.setTextColor(...C.muted);
+        doc.text('BenchLab', M, PH - 7);
+        if (title) doc.text(doc.splitTextToSize(clean(title), 110)[0] || '', PW / 2, PH - 7, { align: 'center' });
+        doc.text(`Página ${i} de ${n}`, PW - M, PH - 7, { align: 'right' });
+      }
+    }
+
+    return { doc, C, M, W, TOP, BOTTOM, PAD, row, bar, measure, ensure, newPage, footer, prep, heightOf,
+      get y() { return y; }, set y(v) { y = v; }, atTop };
   }
 
-  function taskBlock(t, i) {
-    return `<div class="ptask">
-      <div class="ptitle">Tarea ${i + 1} · ${esc(t.part || '')}${t.minutes ? ' · ' + esc(t.minutes) + ' min' : ''}</div>
-      <table>
-        <tr><th class="left">Título</th><td colspan="4">${dash(t.title)}</td></tr>
-        <tr><th class="left">Estrategia didáctica</th><td colspan="4">${dash(t.strategy)}</td></tr>
-        <tr><th class="left">Objetivos</th><td colspan="4">${dash(t.objectives)}</td></tr>
-        <tr><th>Contenido condicional</th><th>Tiempo</th><th>Espacio</th><th>Situación de juego</th><th>Coordinación</th></tr>
-        <tr><td class="c">${dash(t.conditional)}</td><td class="c">${dash(t.time)}</td><td class="c">${dash(t.space)}</td><td class="c">${dash(t.situation).toUpperCase()}</td><td class="c">${dash(t.coordination).toUpperCase()}</td></tr>
-      </table>
-      <table style="border-top:0">
-        <tr><th style="width:33%">Acción técnica /<br>Habilidad coordinativa</th><th style="width:33%">Acción táctica /<br>Intención</th><th>Contenido de juego colectivo</th></tr>
-        <tr><td class="c">${dash(t.technical)}</td><td class="c">${dash(t.tactical)}</td><td class="c">${dash(t.collective)}</td></tr>
-      </table>
-      <table style="border-top:0"><tr>
-        <td style="width:62%;padding:6px">${t.image ? `<img class="pimg" src="${t.image}">` : '<div style="height:200px;background:#4a8a2a"></div>'}</td>
-        <td style="padding:0">
-          <div style="background:var(--red-soft);text-align:center;font-weight:700;padding:6px;border-bottom:1px solid var(--line)">Descripción</div><div style="padding:6px 8px">${bullets(t.description)}</div>
-          <div style="background:var(--red-soft);text-align:center;font-weight:700;padding:6px;border-top:1px solid var(--line);border-bottom:1px solid var(--line)">Normas de provocación / Normativa</div><div style="padding:6px 8px">${bullets(t.rules)}</div>
-          <div style="background:var(--red-soft);text-align:center;font-weight:700;padding:6px;border-top:1px solid var(--line);border-bottom:1px solid var(--line)">Consignas</div><div style="padding:6px 8px">${bullets(t.instructions)}</div>
-        </td></tr></table>
-    </div>`;
+  function pdfSessionHeader(P, s) {
+    const { row, bar, W } = P;
+    bar(`${s.sessionNo ? 'Sesión ' + s.sessionNo + ' · ' : ''}${s.title || 'Sesión de entrenamiento'}`, fmtDate(s.date), { size: 13, h: 11 });
+    const L = 32, V = (W - 2 * L) / 2;
+    const pair = (a, av, b, bv) => row([{ w: L, text: a, head: true, align: 'left' }, { w: V, text: av }, { w: L, text: b, head: true, align: 'left' }, { w: V, text: bv }]);
+    pair('Equipo', s.team, 'Categoría', s.category);
+    pair('Microciclo', s.microcycle, 'Día', s.matchDay);
+    pair('Duración', s.duration ? s.duration + ' min' : '', 'Jugadores', s.players);
+    pair('Entrenador/a', s.coach, 'Lugar', s.place);
+    const wide = (a, v) => row([{ w: L, text: a, head: true, align: 'left' }, { w: W - L, text: v }]);
+    wide('Objetivo principal', s.mainObjective);
+    if (s.secondaryObjective) wide('Objetivos secundarios', s.secondaryObjective);
+    if (s.material) wide('Material', s.material);
   }
 
-  function summaryTable(sessions, name) {
-    return `<div class="phead"><span>Microciclo${name ? ': ' + esc(name) : ''}</span><span>${sessions.length} sesiones</span></div>
-      <table><tr><th>Sesión</th><th>Fecha</th><th>Día</th><th>Objetivo principal</th><th>Tareas</th><th>Min</th></tr>
-      ${sessions.map(s => `<tr><td>${esc(s.title || '-')}</td><td class="c">${esc(fmtDate(s.date))}</td><td class="c">${dash(s.matchDay)}</td><td>${dash(s.mainObjective)}</td>
-        <td>${s.tasks.map((t, i) => `${i + 1}. ${esc(t.title || '-')}`).join('<br>')}</td><td class="c">${s.tasks.reduce((a, t) => a + (+t.minutes || 0), 0) || '-'}</td></tr>`).join('')}</table>
-      <div class="html2pdf__page-break"></div>`;
+  async function pdfTask(P, t, i) {
+    const { row, bar, measure, ensure, W, M, C, PAD, doc } = P;
+    const L = 40;
+    const wide = (a, v) => [{ w: L, text: a, head: true, align: 'left' }, { w: W - L, text: v }];
+    const c5 = W / 5, c3 = W / 3;
+    const r5h = [['Contenido condicional', 'Tiempo', 'Espacio', 'Situación de juego', 'Coordinación'].map(x => ({ w: c5, text: x, head: true }))];
+    const r5v = [[t.conditional, t.time, t.space, clean(t.situation).toUpperCase(), clean(t.coordination).toUpperCase()].map(x => ({ w: c5, text: x, align: 'center' }))];
+    const r3h = [['Acción técnica / Habilidad coordinativa', 'Acción táctica / Intención', 'Contenido de juego colectivo'].map(x => ({ w: c3, text: x, head: true }))];
+    const r3v = [[t.technical, t.tactical, t.collective].map(x => ({ w: c3, text: x, align: 'center' }))];
+    const top = [wide('Título', t.title), wide('Estrategia didáctica', t.strategy), wide('Objetivos', t.objectives), ...r5h, ...r5v, ...r3h, ...r3v];
+    // La cabecera de la tarea y sus tablas van juntas en la misma página si caben
+    const topH = 9 + top.reduce((a, r) => a + measure(r), 0);
+    const texts = [['Descripción', t.description], ['Normas de provocación / Normativa', t.rules], ['Consignas', t.instructions]];
+    const img = t.image ? await imgInfo(t.image) : null;
+    const LW = Math.round(W * 0.47), RW = W - LW;
+    let iw = 0, ih = 0, sideH = 0, right = [];
+    if (img) {
+      iw = LW - 2 * PAD; ih = iw * img.h / img.w;
+      if (ih > 120) { ih = 120; iw = ih * img.w / img.h; }
+      right = texts.map(([h, v]) => [[{ w: RW, text: h, head: true }], [{ w: RW, bullets: v }]]);
+      sideH = Math.max(ih + 2 * PAD, right.reduce((a, [hc, vc]) => a + measure(hc) + measure(vc), 0));
+    } else {
+      sideH = texts.reduce((a, [h, v]) => a + measure([{ w: W, text: h, head: true }]) + measure([{ w: W, bullets: v }]), 0);
+    }
+    // Si la tarea entera cabe en una página, no se parte; si no, al menos su cabecera va junta
+    const pageH = P.BOTTOM - P.TOP;
+    if (topH + sideH + 5 <= pageH) ensure(topH + sideH + 5);
+    else if (topH < pageH) ensure(topH + 6);
+    bar(`Tarea ${i + 1}${t.part ? ' · ' + t.part : ''}${t.title ? ' · ' + t.title : ''}`, t.minutes ? t.minutes + ' min' : '', { size: 10.5, h: 8.5, fill: C.dark, gapBefore: 5 });
+    top.forEach(r => row(r));
+
+    const stacked = () => texts.forEach(([h, v]) => {
+      const hc = [{ w: W, text: h, head: true }], vc = [{ w: W, bullets: v }];
+      ensure(measure(hc) + Math.min(measure(vc), 20)); row(hc); row(vc);
+    });
+    if (!img) { stacked(); return; }
+
+    if (sideH <= P.BOTTOM - P.TOP) {
+      ensure(sideH);
+      const y0 = P.y;
+      doc.setDrawColor(...C.line); doc.setFillColor(...C.white); doc.rect(M, y0, LW, sideH, 'FD');
+      doc.addImage(img.data, img.fmt, M + (LW - iw) / 2, y0 + (sideH - ih) / 2, iw, ih, undefined, 'FAST');
+      right.forEach(([hc, vc], k) => {
+        P.row(hc, { x0: M + LW });
+        const isLast = k === right.length - 1;
+        P.row(vc.map(c => ({ ...c, middle: false })), { x0: M + LW, minH: isLast ? y0 + sideH - P.y : 0 });
+      });
+      P.y = y0 + sideH;
+    } else {
+      ensure(ih + 2 * PAD);
+      doc.setDrawColor(...C.line); doc.rect(M, P.y, W, ih + 2 * PAD, 'S');
+      doc.addImage(img.data, img.fmt, M + (W - iw) / 2, P.y + PAD, iw, ih, undefined, 'FAST');
+      P.y += ih + 2 * PAD;
+      stacked();
+    }
+  }
+
+  function pdfSummary(P, sessions, name) {
+    const { row, bar } = P;
+    bar(`Microciclo${name ? ': ' + name : ''}`, `${sessions.length} sesiones`, { size: 13, h: 11 });
+    const w = [38, 24, 16, 62, 38, 12];
+    row(['Sesión', 'Fecha', 'Día', 'Objetivo principal', 'Tareas', 'Min'].map((x, i) => ({ w: w[i], text: x, head: true })));
+    sessions.forEach(s => row([
+      { w: w[0], text: s.title || '-' }, { w: w[1], text: fmtDate(s.date), align: 'center' }, { w: w[2], text: s.matchDay, align: 'center' },
+      { w: w[3], text: s.mainObjective }, { w: w[4], text: (s.tasks || []).map((t, i) => `${i + 1}. ${t.title || '-'}`).join('\n') },
+      { w: w[5], text: String((s.tasks || []).reduce((a, t) => a + (+t.minutes || 0), 0) || '-'), align: 'center' },
+    ]));
   }
 
   async function pdf(sessions, opts = {}) {
     if (!sessions.length) return;
     toast('Generando PDF…');
-    const area = $('#exportArea');
-    area.innerHTML = `<div class="psheet">${opts.summary && sessions.length > 1 ? summaryTable(sessions, opts.name) : ''}${sessions.map((s, si) =>
-      (si ? '<div class="html2pdf__page-break"></div>' : '') + sessionHeader(s) + (s.tasks || []).map(taskBlock).join('') +
-      (s.notes ? `<div class="ptask"><div class="ptitle">Observaciones</div><table><tr><td class="pre">${esc(s.notes)}</td></tr></table></div>` : '')).join('')}</div>`;
     try {
-      await html2pdf().set({
-        margin: [8, 6, 10, 6], filename: fileBase(sessions, opts) + '.pdf',
-        image: { type: 'jpeg', quality: 0.95 },
-        html2canvas: { scale: 2, useCORS: true, backgroundColor: '#ffffff', windowWidth: 820 },
-        jsPDF: { unit: 'mm', format: 'a4', orientation: 'portrait' },
-        pagebreak: { mode: ['css', 'legacy'], avoid: ['.ptask', 'tr'] },
-      }).from(area.firstElementChild).save();
+      const P = pdfWriter(await newPdfDoc());
+      let first = true;
+      if (opts.summary && sessions.length > 1) { pdfSummary(P, sessions, opts.name); first = false; }
+      for (const s of sessions) {
+        if (!first) P.newPage();
+        first = false;
+        pdfSessionHeader(P, s);
+        for (const [i, t] of (s.tasks || []).entries()) await pdfTask(P, t, i);
+        if (s.notes) {
+          P.bar('Observaciones', '', { size: 10.5, h: 8.5, fill: P.C.dark, gapBefore: 5 });
+          P.row([{ w: P.W, text: s.notes }]);
+        }
+      }
+      P.footer(sessions.length === 1 ? (sessions[0].title || '') : (opts.name || 'Microciclo'));
+      P.doc.save(fileBase(sessions, opts) + '.pdf');
       toast('PDF descargado');
     } catch (e) { console.error(e); toast('No se pudo generar el PDF'); }
-    area.innerHTML = '';
   }
 
   /* ---------- Word (.docx) ---------- */
