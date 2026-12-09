@@ -103,7 +103,7 @@ const AccountUI = (() => {
         <button class="btn danger" id="accDel">Borrar mi cuenta y todos mis datos</button>
       </div>`, box => {
       $('#accSync', box).onclick = async () => { const b = $('#accSync', box); b.disabled = true; b.textContent = 'Sincronizando…'; await Cloud.syncNow(); accountDialog(); };
-      $('#accPass', box).onclick = newPasswordDialog;
+      $('#accPass', box).onclick = () => newPasswordDialog();
       $('#accOut', box).onclick = async () => { Modal.close(); await Cloud.signOut(); };
       $('#accDel', box).onclick = async () => {
         if (!(await confirmDialog('Se borrarán tu cuenta y TODAS tus sesiones, pizarras y ejercicios guardados en la nube y en este dispositivo. No se puede deshacer. ¿Continuar?'))) return;
@@ -112,20 +112,40 @@ const AccountUI = (() => {
     });
   }
 
-  function newPasswordDialog() {
-    Modal.open(`<div class="modal-head"><h3>Nueva contraseña</h3><button class="btn small" data-close>✕</button></div>
-      <form class="modal-body" id="npForm"><div class="field"><label>Nueva contraseña</label><input class="input" type="password" id="np1" autocomplete="new-password" minlength="6" required></div>
-      <div class="field"><label>Repite la contraseña</label><input class="input" type="password" id="np2" autocomplete="new-password" minlength="6" required></div>
-      <p class="auth-msg" id="npMsg"></p><button class="btn primary" type="submit">Guardar contraseña</button></form>`, box => {
-      $('#np1', box).focus();
+  /* Cambio de contraseña.
+     - Desde «Mi cuenta»: es obligatorio escribir la contraseña actual, que se comprueba con el servidor antes de cambiarla.
+     - Desde el enlace de «¿Has olvidado la contraseña?» (recovery): no se conoce la actual; el enlace del correo ya acredita al usuario. */
+  function newPasswordDialog({ recovery = false } = {}) {
+    Modal.open(`<div class="modal-head"><h3>${recovery ? 'Nueva contraseña' : 'Cambiar contraseña'}</h3><button class="btn small" data-close>✕</button></div>
+      <form class="modal-body" id="npForm">
+        ${recovery ? '' : `<div class="field"><label>Contraseña actual *</label><input class="input" type="password" id="np0" autocomplete="current-password" required></div>`}
+        <div class="field"><label>Nueva contraseña *</label><input class="input" type="password" id="np1" autocomplete="new-password" minlength="6" required><small class="muted">Mínimo 6 caracteres.</small></div>
+        <div class="field"><label>Repite la nueva contraseña *</label><input class="input" type="password" id="np2" autocomplete="new-password" minlength="6" required></div>
+        <p class="auth-msg" id="npMsg"></p><button class="btn primary" type="submit" id="npSave">Guardar contraseña</button></form>`, box => {
+      (recovery ? $('#np1', box) : $('#np0', box)).focus();
+      const msg = t => { $('#npMsg', box).textContent = t; };
       $('#npForm', box).onsubmit = async ev => {
         ev.preventDefault();
-        const a = $('#np1', box).value, b = $('#np2', box).value;
-        if (a !== b) { $('#npMsg', box).textContent = 'Las contraseñas no coinciden.'; return; }
-        try { await Cloud.updatePassword(a); Modal.close(); toast('Contraseña actualizada'); } catch (e) { $('#npMsg', box).textContent = niceError(e); }
+        const cur = recovery ? null : $('#np0', box).value, a = $('#np1', box).value, b = $('#np2', box).value;
+        if (!recovery && !cur) { msg('Escribe tu contraseña actual.'); return; }
+        if (a.length < 6) { msg('La nueva contraseña debe tener al menos 6 caracteres.'); return; }
+        if (a !== b) { msg('La nueva contraseña y su confirmación no coinciden.'); return; }
+        if (!recovery && a === cur) { msg('La nueva contraseña debe ser distinta de la actual.'); return; }
+        const btn = $('#npSave', box); btn.disabled = true; btn.textContent = 'Comprobando…'; msg('');
+        try {
+          if (!recovery && !(await Cloud.verifyPassword(cur))) {
+            msg('La contraseña actual no es correcta. No se ha cambiado nada.');
+            $('#np0', box).value = ''; $('#np0', box).focus();
+            return;
+          }
+          await Cloud.updatePassword(a);
+          Modal.close(); toast('Contraseña actualizada');
+        } catch (e) { msg(niceError(e)); }
+        finally { btn.disabled = false; btn.textContent = 'Guardar contraseña'; }
       };
     });
   }
+
 
   function init() {
     $('#btnAccount').onclick = dialog;

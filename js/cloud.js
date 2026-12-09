@@ -149,6 +149,15 @@ const Cloud = (() => {
     const { error } = await sb.auth.resetPasswordForEmail(email, { redirectTo: redirectTo() });
     if (error) throw error;
   }
+  /* Comprueba con el servidor que la contraseña actual es correcta (sin cerrar la sesión si falla). */
+  async function verifyPassword(password) {
+    if (!user?.email) return false;
+    const { error } = await sb.auth.signInWithPassword({ email: user.email, password });
+    if (!error) return true;
+    if (/invalid login credentials/i.test(error.message)) return false;
+    throw error;
+  }
+
   async function updatePassword(password) {
     const { error } = await sb.auth.updateUser({ password });
     if (error) throw error;
@@ -176,7 +185,7 @@ const Cloud = (() => {
       history.replaceState(null, '', location.pathname);
     }
     let rec = false; try { rec = sessionStorage.getItem('bl-recovery') === '1'; sessionStorage.removeItem('bl-recovery'); } catch (_) { /* */ }
-    if (rec && user) AccountUI.newPasswordDialog();
+    if (rec && user) AccountUI.newPasswordDialog({ recovery: true });
     if (user) syncNow();
   }
 
@@ -203,7 +212,7 @@ const Cloud = (() => {
   }
 
   return {
-    init, afterStartup, syncNow, pull, signUp, signIn, signOut, resetPassword, updatePassword, deleteAccount, pendingCount,
+    init, afterStartup, syncNow, pull, signUp, signIn, signOut, resetPassword, verifyPassword, updatePassword, deleteAccount, pendingCount,
     available: () => !!sb,
     user: () => user,
     status: () => ({ status, msg: statusMsg, pending: pendingCount() }),
